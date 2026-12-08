@@ -881,6 +881,152 @@ function beep(freq, dur, type = 'sine', vol = 0.2, delay = 0) {
   } catch (e) {}
 }
 function fanfare() { [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.35, 'triangle', 0.25, i * 0.15)); }
+
+// ---------- 학생 맵 전용 효과음 (Web Audio 합성) ----------
+const _sfxLast = {};
+function _sfxGate(key, ms) {
+  const now = performance.now();
+  if (_sfxLast[key] && now - _sfxLast[key] < ms) return false;
+  _sfxLast[key] = now;
+  return true;
+}
+function _ensureAudio() {
+  if (!soundOn) return null;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    return audioCtx;
+  } catch (e) { return null; }
+}
+function _connectOut(node) {
+  node.connect(audioCtx.destination);
+  if (recAudioDest) node.connect(recAudioDest);
+}
+// 유령 통과 능력 발동음 (몽환적 띠링~)
+function playGhostSound() {
+  if (!_sfxGate('ghost', 130)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    [523, 698, 988].forEach((f, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(f, t + i * 0.055);
+      o.frequency.exponentialRampToValueAtTime(f * 1.18, t + i * 0.055 + 0.24);
+      g.gain.setValueAtTime(0.001, t + i * 0.055);
+      g.gain.linearRampToValueAtTime(0.11, t + i * 0.055 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.055 + 0.26);
+      o.connect(g); _connectOut(g);
+      o.start(t + i * 0.055); o.stop(t + i * 0.055 + 0.27);
+    });
+  } catch (e) {}
+}
+// 워터파크 물 첨벙! 소리 (물방울 + 노이즈)
+function playSplash(big = false) {
+  if (!_sfxGate('splash', big ? 95 : 130)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const dur = big ? 0.2 : 0.13;
+    const buf = ac.createBuffer(1, Math.floor(ac.sampleRate * dur), ac.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+    const src = ac.createBufferSource(); src.buffer = buf;
+    const flt = ac.createBiquadFilter();
+    flt.type = 'bandpass'; flt.Q.value = 1.6;
+    flt.frequency.setValueAtTime(900, t);
+    flt.frequency.exponentialRampToValueAtTime(2400, t + dur);
+    const g = ac.createGain();
+    g.gain.setValueAtTime(big ? 0.18 : 0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt).connect(g); _connectOut(g);
+    src.start(t); src.stop(t + dur);
+    // 퐁당 물방울
+    const o = ac.createOscillator(), og = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(big ? 310 : 420, t);
+    o.frequency.exponentialRampToValueAtTime(big ? 780 : 880, t + 0.09);
+    og.gain.setValueAtTime(big ? 0.14 : 0.09, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+    o.connect(og); _connectOut(og);
+    o.start(t); o.stop(t + 0.11);
+  } catch (e) {}
+}
+// 워터파크 오리 꽥꽥! 소리 (포만트 필터로 귀여운 2연 꽥꽥)
+function playQuack() {
+  if (!_sfxGate('quack', 190)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t0 = ac.currentTime;
+    [0, 0.115].forEach((dt, idx) => {
+      const t = t0 + dt;
+      const o = ac.createOscillator();
+      const flt = ac.createBiquadFilter();
+      const g = ac.createGain();
+      o.type = 'sawtooth';
+      const base = idx === 0 ? 355 : 325;
+      o.frequency.setValueAtTime(base, t);
+      o.frequency.exponentialRampToValueAtTime(base * 0.72, t + 0.095);
+      flt.type = 'bandpass'; flt.Q.value = 4.8;
+      flt.frequency.setValueAtTime(1750, t);
+      flt.frequency.exponentialRampToValueAtTime(860, t + 0.095);
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.22, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.1);
+      o.connect(flt).connect(g); _connectOut(g);
+      o.start(t); o.stop(t + 0.105);
+    });
+  } catch (e) {}
+}
+// 튜브 가운데 통과 슈웅~
+function playTubePass() {
+  if (!_sfxGate('tube', 120)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(480, t);
+    o.frequency.exponentialRampToValueAtTime(980, t + 0.14);
+    g.gain.setValueAtTime(0.14, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.17);
+  } catch (e) {}
+}
+// 젖소 충돌 통통 음메~
+function playMooBoing() {
+  if (!_sfxGate('moo', 150)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), flt = ac.createBiquadFilter(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(215, t);
+    o.frequency.linearRampToValueAtTime(165, t + 0.17);
+    flt.type = 'lowpass'; flt.frequency.setValueAtTime(680, t);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.13, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    o.connect(flt).connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.2);
+  } catch (e) {}
+}
+// 우유 +10% 가속 획득 반짝음
+function playMilkBoost() {
+  if (!_sfxGate('milk', 120)) return;
+  [659, 880, 1175].forEach((f, i) => beep(f, 0.11, 'sine', 0.11, i * 0.045));
+}
+// 서울우유 블록 금가기 / 깨부수기 소리
+function playCartonBreak(broken) {
+  if (!_sfxGate(broken ? 'cbBreak' : 'cbHit', 75)) return;
+  if (broken) {
+    beep(240, 0.09, 'square', 0.11);
+    beep(540, 0.14, 'triangle', 0.13, 0.04);
+    playSplash(false);
+  } else {
+    beep(310, 0.07, 'square', 0.08);
+  }
+}
 function updateSoundButton() { $('soundBtn').textContent = soundOn ? '소리 켬' : '소리 끔'; }
 $('soundBtn').onclick = () => { soundOn = !soundOn; saveState({ soundOn }); updateSoundButton(); };
 
@@ -1094,11 +1240,20 @@ class Runner {
     this.slowT = 0;         // 달팽이 아이템 감속 남은 시간
     this.stunT = 0;         // 얼음 아이템 경직 남은 시간
     this.magT = 0;          // 자석 아이템 지속 시간 (주변을 끌어안는다)
+    this.ghostT = 0;        // 유령 통과 남은 시간 (3초간 장애물 통과)
+    this.ghostCd = 0;       // 유령 오브 재발동 알림 쿨타임
+    this.ghostTrail = [];   // 유령 모드 잔상 좌표
+    this.milkBoostT = 0;    // 우유 +10% 가속 남은 시간 (2.5초)
+    this.waterJumpCd = 0;   // 물 점프(첨벙) 쿨타임
+    this.inWater = false;   // 물 구간 안에 있는지 (진입 시 첨벙 감지)
+    this.tubePassT = 0;     // 튜브 가운데 통과 이펙트 타이머
   }
 }
 class Wall {
-  constructor(x1, y1, x2, y2, thick = 10) {
+  constructor(x1, y1, x2, y2, thick = 10, style = null) {
     this.x1 = x1; this.y1 = y1; this.x2 = x2; this.y2 = y2; this.t = thick;
+    this.style = style;
+    this.isBoundary = false;
   }
 }
 class Peg {
@@ -1217,11 +1372,119 @@ class BlackHole {
   }
 }
 
+// 고정 사각 기둥 장애물 (유령 모드일 때는 그대로 통과!)
+class SolidBlock {
+  constructor(x, y, w, h, style = 'ghost') {
+    this.x = x; this.y = y; this.w = w; this.h = h; this.style = style;
+  }
+}
+// 유령 통과 오브: 닿으면 3초 동안 장애물 상관없이 모두 통과!
+class GhostOrb {
+  constructor(x, y, r = 50) {
+    this.x = x; this.y = y; this.r = r;
+    this.phase = Math.random() * Math.PI * 2;
+    this.pulse = 0;
+  }
+}
+// 워터파크 물 구간: 'surface'(경사로 위 얕은 물 — 첨벙 점프!) | 'pool'(꽉 찬 깊은 물 — 점점 가라앉음)
+class WaterZone {
+  constructor(opts) {
+    Object.assign(this, opts);
+    this.fish = [];
+    this.bubbles = [];
+    if (this.kind === 'pool') {
+      const fishCols = ['#2563eb', '#0284c7', '#1d4ed8', '#0ea5e9', '#3b82f6'];
+      for (let i = 0; i < 5; i++) {
+        this.fish.push({
+          x: this.x + 80 + Math.random() * (this.w - 160),
+          y: this.y + 65 + (i + 0.5) * ((this.h - 130) / 5),
+          vx: (55 + Math.random() * 55) * (i % 2 ? -1 : 1),
+          size: 13 + Math.random() * 6,
+          color: fishCols[i % fishCols.length],
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      for (let i = 0; i < 18; i++) {
+        this.bubbles.push({
+          x: this.x + 30 + Math.random() * (this.w - 60),
+          y: this.y + Math.random() * this.h,
+          r: 3 + Math.random() * 5,
+          vy: 35 + Math.random() * 45,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+}
+// 워터파크 튜브: 빨간/흰 줄무늬 튜브 — 양쪽 테두리는 튕기고, 가운데 구멍은 그대로 통과!
+class SwimTube {
+  constructor(x, y, rx = 64, ry = 25, holeR = 34) {
+    this.x = x; this.y = y; this.rx = rx; this.ry = ry; this.holeR = holeR;
+    this.squish = 0;
+    this.glow = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 워터파크 노란 오리: 부딪히면 꽥꽥 소리를 내며 통통 튕겨준다!
+class RubberDuck {
+  constructor(x, y, r = 34, flip = false) {
+    this.x = x; this.y = y; this.r = r; this.flip = flip;
+    this.squish = 0;
+    this.quackCd = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 밀크밀크 젖소: 물리엔진이 닿는 귀여운 얼룩 젖소!
+class DairyCow {
+  constructor(x, y, r = 30, flip = false) {
+    this.x = x; this.y = y; this.r = r; this.flip = flip;
+    this.wobble = 0;
+    this.mooCd = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 밀크밀크 서울우유 블록: 구슬이 부딪혀 깨부술 수 있는 우유팩 블록!
+class MilkCartonBlock {
+  constructor(x, y, w = 92, h = 110, hp = 2) {
+    this.x = x; this.y = y; this.w = w; this.h = h;
+    this.hp = hp; this.maxHp = hp;
+    this.dead = false;
+    this.shake = 0;
+    this.hitCd = 0;
+  }
+}
+// 밀크밀크 우유 아이콘: 6초마다 우유가 흘러내림! 닿으면 2.5초 동안 속도 +10%!
+class MilkDispenser {
+  constructor(x, y, dir = 1, offset = 0, streamLen = 210, streamSpread = 95) {
+    this.x = x; this.y = y; this.dir = dir;
+    this.period = 6.0;    // 정확히 6초마다 우유 분출
+    this.pourDur = 2.6;   // 흘러내리는 시간
+    this.timer = offset;
+    this.streamLen = streamLen;
+    this.streamSpread = streamSpread;
+  }
+  get pouring() { return (this.timer % this.period) < this.pourDur; }
+  get cooldownFrac() {
+    const t = this.timer % this.period;
+    if (t < this.pourDur) return 1 - t / this.pourDur;
+    return (t - this.pourDur) / (this.period - this.pourDur);
+  }
+}
+
 let walls = [], pegs = [], spinners = [], letters = [], enemies = [], runners = [], items = [], holes = [], pads = [], traps = [];
 let fans = [], bananas = [], slimes = [];
+let solidBlocks = [], ghostOrbs = [], waterZones = [], swimTubes = [], rubberDucks = [];
+let dairyCows = [], milkCartons = [], milkDispensers = [], floatingTexts = [];
 let gateWalls = [], gateOpen = false;
 let finishY = 5000;
 let particles = [];   // 월드 좌표 파티클 (블록 깨질 때)
+
+function spawnFloatText(x, y, text, color = '#ffffff') {
+  // 근처에 같은 문구가 방금 떴으면 겹치지 않게 생략 (깔끔한 화면 유지)
+  if (floatingTexts.some(ft => ft.text === text && ft.life > 0.72 && Math.hypot(ft.x - x, ft.y - y) < 85)) return;
+  if (floatingTexts.length > 24) floatingTexts.shift();
+  floatingTexts.push({ x, y, text, color, life: 1.0, vy: -58 });
+}
 
 // ==========================================================
 //  맵 구간 생성기 — 각 함수는 startY를 받아 endY를 반환
@@ -1589,10 +1852,254 @@ function secMascotBricks(y, type) {
 }
 
 // ==========================================================
-//  맵 10종
+//  학생 아이디어 맵 전용 섹션 생성기 (3종)
+// ==========================================================
+
+// ── 1) (학생) 무텔라: 유령 통과 능력 (3초간 장애물 모두 통과) ──
+function secGhostAct1(y) {
+  // 상단 엇갈린 경사로 2개
+  walls.push(new Wall(L, y + 40, 460, y + 255, 14, 'ghost'));
+  walls.push(new Wall(R, y + 225, 430, y + 435, 14, 'ghost'));
+
+  // 상단 3×5 핀 격자 — 가운데 핀 자리에 유령 오브 #1 배치
+  const xs5 = [130, 290, 450, 610, 770];
+  for (let row = 0; row < 3; row++) {
+    const yy = y + 560 + row * 165;
+    for (let col = 0; col < 5; col++) {
+      if (row === 1 && col === 2) continue;
+      pegs.push(new Peg(xs5[col], yy, 14));
+    }
+  }
+  ghostOrbs.push(new GhostOrb(450, y + 725, 52));
+
+  // 좌우 짧은 안쪽 유도 경사로
+  walls.push(new Wall(L, y + 1015, 215, y + 1110, 14, 'ghost'));
+  walls.push(new Wall(R, y + 1015, 685, y + 1110, 14, 'ghost'));
+
+  // 사각 기둥 장애물 3개 (왼 좁은 기둥 · 가운데 기둥 · 오른쪽 넓은 기둥) + 가운데 기둥 바로 아래 유령 오브 #2
+  solidBlocks.push(new SolidBlock(155, y + 1190, 62, 195, 'ghost'));
+  solidBlocks.push(new SolidBlock(416, y + 1180, 68, 185, 'ghost'));
+  solidBlocks.push(new SolidBlock(635, y + 1195, 108, 165, 'ghost'));
+  ghostOrbs.push(new GhostOrb(450, y + 1423, 58));
+
+  // 하단 큰 핀 격자 3줄 (4 · 3 · 4 지그재그)
+  for (const px of [165, 355, 545, 735]) pegs.push(new Peg(px, y + 1625, 21));
+  for (const px of [260, 450, 640])      pegs.push(new Peg(px, y + 1780, 21));
+  for (const px of [165, 355, 545, 735]) pegs.push(new Peg(px, y + 1935, 21));
+
+  return y + 2065;
+}
+
+function secGhostAct2(y) {
+  // 2막: 반전 경사로 + 이중 유령 오브 + 유령 통과 역전 구간
+  walls.push(new Wall(R, y + 40, 430, y + 250, 14, 'ghost'));
+  walls.push(new Wall(L, y + 225, 470, y + 435, 14, 'ghost'));
+
+  // 좌우 유령 오브 #3·#4 (사이드 핀과 함께)
+  pegs.push(new Peg(120, y + 585, 15));
+  pegs.push(new Peg(450, y + 585, 15));
+  pegs.push(new Peg(780, y + 585, 15));
+  ghostOrbs.push(new GhostOrb(265, y + 585, 50));
+  ghostOrbs.push(new GhostOrb(635, y + 585, 50));
+
+  // 유령 상태에서 그대로 뚫고 지나가면 대역전하는 사각 기둥 + 지그재그 구간
+  solidBlocks.push(new SolidBlock(190, y + 735, 155, 92, 'ghost'));
+  solidBlocks.push(new SolidBlock(555, y + 735, 155, 92, 'ghost'));
+  for (const px of [125, 450, 775]) pegs.push(new Peg(px, y + 895, 16));
+
+  walls.push(new Wall(L, y + 985, 585, y + 1155, 14, 'ghost'));
+  walls.push(new Wall(R, y + 1185, 315, y + 1355, 14, 'ghost'));
+
+  // 마지막 승부수: 중앙 유령 오브 #5 + 3기둥 관문 + 큰 핀 3줄
+  ghostOrbs.push(new GhostOrb(450, y + 1445, 54));
+  solidBlocks.push(new SolidBlock(145, y + 1575, 76, 150, 'ghost'));
+  solidBlocks.push(new SolidBlock(408, y + 1575, 84, 150, 'ghost'));
+  solidBlocks.push(new SolidBlock(675, y + 1575, 80, 150, 'ghost'));
+
+  for (const px of [165, 355, 545, 735]) pegs.push(new Peg(px, y + 1845, 21));
+  for (const px of [260, 450, 640])      pegs.push(new Peg(px, y + 1995, 21));
+  for (const px of [165, 355, 545, 735]) pegs.push(new Peg(px, y + 2145, 21));
+
+  return y + 2265;
+}
+
+// ── 2) (학생) 워터파크: 첨벙 물 점프 · 튜브 가운데 통과 · 오리 꽥꽥 · 가라앉는 물풀 ──
+function addWaterSlide(x1, y1, x2, y2, depth = 38) {
+  walls.push(new Wall(x1, y1, x2, y2, 14, 'waterSlide'));
+  waterZones.push(new WaterZone({ kind: 'surface', x1, y1, x2, y2, depth }));
+}
+
+function secWaterStart(y) {
+  // 입구 V 경사로
+  walls.push(new Wall(L, y + 30, 355, y + 230, 14, 'waterSlide'));
+  walls.push(new Wall(R, y + 30, 545, y + 230, 14, 'waterSlide'));
+
+  // 완만한 좌→우 물 미끄럼틀 (물 위를 첨벙 점프하며 이동!)
+  addWaterSlide(L, y + 340, 655, y + 465, 38);
+
+  // 오른쪽 튜브 #1 (가운데 구멍 통과!)
+  swimTubes.push(new SwimTube(745, y + 575, 66, 26, 35));
+
+  // 오른쪽 마른 경사로
+  walls.push(new Wall(R, y + 720, 515, y + 870, 14, 'waterSlide'));
+
+  // 급경사 좌→우 물 점프 미끄럼틀
+  addWaterSlide(L, y + 830, 595, y + 1095, 40);
+
+  // 왼쪽 튜브 #2 + 노란 오리 #1 (꽥꽥!)
+  swimTubes.push(new SwimTube(235, y + 1235, 60, 24, 33));
+  rubberDucks.push(new RubberDuck(295, y + 1425, 36, false));
+
+  // 오른쪽 경사로 + 노란 오리 #2 (꽥꽥!)
+  walls.push(new Wall(R, y + 1200, 465, y + 1405, 14, 'waterSlide'));
+  rubberDucks.push(new RubberDuck(625, y + 1485, 36, true));
+
+  return y + 1605;
+}
+
+function secWaterRepeat(y) {
+  // 도안의 "2번 반복" 화살표를 살린 좌우 반전 2차 워터파크 코스
+  addWaterSlide(R, y + 55, 245, y + 185, 38);
+  swimTubes.push(new SwimTube(155, y + 300, 66, 26, 35));
+  rubberDucks.push(new RubberDuck(455, y + 360, 35, false));
+
+  walls.push(new Wall(L, y + 460, 385, y + 615, 14, 'waterSlide'));
+  addWaterSlide(R, y + 570, 305, y + 835, 40);
+
+  swimTubes.push(new SwimTube(685, y + 970, 60, 24, 33));
+  walls.push(new Wall(L, y + 945, 315, y + 1110, 14, 'waterSlide'));
+  swimTubes.push(new SwimTube(505, y + 1140, 64, 25, 34));
+
+  rubberDucks.push(new RubberDuck(255, y + 1265, 36, false));
+  rubberDucks.push(new RubberDuck(655, y + 1255, 36, true));
+
+  return y + 1405;
+}
+
+function secWaterEnd(y) {
+  // 물이 꽉 차 있는 깊은 풀 (물고기 헤엄 + 점점 가라앉아 밑으로 통과!)
+  waterZones.push(new WaterZone({ kind: 'pool', x: L, y: y + 60, w: R - L, h: 540 }));
+
+  // 풀 아래 지그재그 미끄럼틀
+  walls.push(new Wall(L, y + 695, 575, y + 935, 14, 'waterSlide'));
+  walls.push(new Wall(R, y + 950, 485, y + 1150, 14, 'waterSlide'));
+
+  // 양쪽 물 깔때기 + 정중앙 대형 피날레 튜브!
+  addWaterSlide(L, y + 1190, 350, y + 1410, 36);
+  addWaterSlide(R, y + 1190, 550, y + 1410, 36);
+  swimTubes.push(new SwimTube(450, y + 1495, 74, 28, 38));
+
+  // 마지막 경사로 + 응원 오리
+  walls.push(new Wall(R, y + 1585, 555, y + 1765, 14, 'waterSlide'));
+  rubberDucks.push(new RubberDuck(210, y + 1680, 35, false));
+
+  return y + 1855;
+}
+
+// ── 3) (학생) 밀크밀크: 6초마다 흘러내리는 우유(+10% 2.5초) · 물리 젖소 · 깨지는 서울우유 블록 · 긴 코스! ──
+function secMilkStart(y) {
+  // 시작! 하얀 우유빛 입구 경사로
+  walls.push(new Wall(L, y + 35, 365, y + 205, 14, 'milkWhite'));
+  walls.push(new Wall(R, y + 75, 535, y + 195, 14, 'milkWhite'));
+
+  // 삼각형 구도의 귀여운 얼룩 젖소 3마리 (물리 충돌!)
+  dairyCows.push(new DairyCow(255, y + 365, 38, false));
+  dairyCows.push(new DairyCow(645, y + 365, 38, true));
+  dairyCows.push(new DairyCow(450, y + 530, 38, false));
+
+  // 왼쪽 6초 주기 우유 아이콘(흘러내리는 우유) + 파란 우유 미끄럼틀 지그재그
+  milkDispensers.push(new MilkDispenser(185, y + 725, 1, 3.8, 220, 102));
+  walls.push(new Wall(R, y + 690, 430, y + 955, 16, 'milkBlue'));
+  walls.push(new Wall(L, y + 980, 575, y + 1175, 16, 'milkBlue'));
+  walls.push(new Wall(R, y + 1190, 265, y + 1410, 16, 'milkBlue'));
+  walls.push(new Wall(L, y + 1465, 255, y + 1605, 16, 'milkBlue'));
+
+  return y + 1675;
+}
+
+function secMilkNext(y) {
+  // 다음! 파란 유도 경사로 + 깨부술 수 있는 서울우유 블록 3개!
+  walls.push(new Wall(420, y + 25, 595, y + 210, 16, 'milkBlue'));
+
+  milkCartons.push(new MilkCartonBlock(160, y + 330, 96, 114, 2));
+  milkCartons.push(new MilkCartonBlock(402, y + 330, 96, 114, 2));
+  milkCartons.push(new MilkCartonBlock(644, y + 330, 96, 114, 2));
+
+  // 좌→우 파란 경사로 + 오른쪽 흘러내리는 우유 아이콘 + 우→좌 파란 경사로
+  walls.push(new Wall(L, y + 545, 585, y + 835, 16, 'milkBlue'));
+  milkDispensers.push(new MilkDispenser(715, y + 815, -1, 1.5, 220, 102));
+  walls.push(new Wall(R, y + 1015, 325, y + 1210, 16, 'milkBlue'));
+
+  return y + 1320;
+}
+
+function secMilkPasture(y) {
+  // 긴 맵 확장 1: 작은 물리 젖소 여러 마리 목장 + 좌우 흘러내리는 우유
+  for (const cx of [180, 450, 720]) dairyCows.push(new DairyCow(cx, y + 120, 25, cx > 450));
+  milkDispensers.push(new MilkDispenser(150, y + 250, 1, 4.4, 205, 92));
+  for (const cx of [315, 605]) dairyCows.push(new DairyCow(cx, y + 315, 25, cx > 450));
+  milkDispensers.push(new MilkDispenser(750, y + 430, -1, 2.2, 205, 92));
+  for (const cx of [175, 450, 725]) dairyCows.push(new DairyCow(cx, y + 505, 25, cx > 450));
+  for (const cx of [310, 590]) dairyCows.push(new DairyCow(cx, y + 690, 25, cx > 450));
+
+  // 파란 우유 슬라이드 + 코너 수비 젖소
+  walls.push(new Wall(L, y + 830, 610, y + 1045, 16, 'milkBlue'));
+  dairyCows.push(new DairyCow(735, y + 980, 25, true));
+  walls.push(new Wall(R, y + 1090, 290, y + 1305, 16, 'milkBlue'));
+  dairyCows.push(new DairyCow(165, y + 1240, 25, false));
+  walls.push(new Wall(L, y + 1350, 560, y + 1555, 16, 'milkBlue'));
+
+  return y + 1650;
+}
+
+function secMilkFactory(y) {
+  // 긴 맵 확장 2: 2단 깨지는 서울우유 바리케이드 + 쌍둥이 우유 가속 구간
+  for (const bx of [105, 298, 492, 685]) milkCartons.push(new MilkCartonBlock(bx, y + 90, 86, 102, 2));
+  for (const bx of [190, 404, 618])      milkCartons.push(new MilkCartonBlock(bx, y + 320, 92, 108, 2));
+
+  milkDispensers.push(new MilkDispenser(220, y + 540, 1, 0.6, 210, 96));
+  milkDispensers.push(new MilkDispenser(680, y + 540, -1, 3.6, 210, 96));
+
+  walls.push(new Wall(L, y + 735, 385, y + 915, 16, 'milkBlue'));
+  walls.push(new Wall(R, y + 735, 515, y + 915, 16, 'milkBlue'));
+
+  // 작은 젖소 다이아몬드 + 서울우유 2개 + 마지막 파란 경사로
+  dairyCows.push(new DairyCow(450, y + 1045, 25, false));
+  dairyCows.push(new DairyCow(285, y + 1185, 25, false));
+  dairyCows.push(new DairyCow(615, y + 1185, 25, true));
+  dairyCows.push(new DairyCow(450, y + 1320, 25, true));
+
+  milkCartons.push(new MilkCartonBlock(215, y + 1445, 96, 112, 2));
+  milkCartons.push(new MilkCartonBlock(589, y + 1445, 96, 112, 2));
+  walls.push(new Wall(R, y + 1650, 265, y + 1865, 16, 'milkBlue'));
+
+  return y + 1960;
+}
+
+function secMilkFinale(y) {
+  // 긴 맵 확장 3: 막판 우유 부스트 + 작은 젖소 + 서울우유 + 도안 하단의 두꺼운 초록 V 깔때기!
+  milkDispensers.push(new MilkDispenser(190, y + 55, 1, 2.8, 220, 100));
+  milkDispensers.push(new MilkDispenser(710, y + 55, -1, 5.1, 220, 100));
+
+  for (const cx of [220, 450, 680]) dairyCows.push(new DairyCow(cx, y + 320, 25, cx > 450));
+  for (const cx of [335, 565])      dairyCows.push(new DairyCow(cx, y + 485, 25, cx > 450));
+
+  for (const bx of [165, 405, 645]) milkCartons.push(new MilkCartonBlock(bx, y + 640, 90, 106, 1));
+
+  // 도안 하단 초록색 두꺼운 V자 깔때기 출구!
+  walls.push(new Wall(L + 8, y + 915, 365, y + 1205, 22, 'milkGreen'));
+  walls.push(new Wall(365, y + 1205, 385, y + 1295, 22, 'milkGreen'));
+  walls.push(new Wall(R - 8, y + 915, 535, y + 1205, 22, 'milkGreen'));
+  walls.push(new Wall(535, y + 1205, 515, y + 1295, 22, 'milkGreen'));
+
+  return y + 1375;
+}
+
+// ==========================================================
+//  맵 목록
 // ==========================================================
 // 각 맵은 시그니처 섹션 위주로 구성 + 도착문 스타일(finish)도 맵 개성의 일부
-// finish: center(중앙 깔때기) | sides(양옆 두 문) | moving(움직이는 문) | corner(왼쪽 구석)
+// finish: center(중앙 깔때기) | sides(양옆 두 문) | moving(움직이는 문) | corner(왼쪽 구석) | open(바로 도착)
 const MAPS = [
   // ★ 신답초 전용 맵 — 교육비전 「배려와 도전을 통하여 꿈을 찾고 가꾸는 어린이」와
   //   교표(초록 링+노란 별)·마스코트(새싹이·곰돌이)를 코스에 담았다
@@ -1602,6 +2109,19 @@ const MAPS = [
            'kw:신답초교', 'pegs3', 'vortex'],
     finish: 'center', wind: 1, sdChars: true,
     bg: { top: '#b9e2ae', bottom: '#f6fbe9', deco: ['🌱','⭐','📚','✏️','🏫'], cloud: true } },
+  // ★ 학생 아이디어 맵 3종
+  { id: 'st_mutella', name: '(학생) 무텔라', emoji: '👻',
+    secs: ['st_ghost1', 'st_ghost2', 'st_ghost1'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true,
+    bg: { top: '#1d183b', bottom: '#3a2d6b', deco: ['🌙','✨','👻','🕯️','⭐'] } },
+  { id: 'st_waterpark', name: '(학생) 워터파크', emoji: '🌊',
+    secs: ['st_water1', 'st_water2', 'st_water3'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true, growMaxCap: 24,
+    bg: { top: '#6ecbf5', bottom: '#ddf6ff', deco: ['☀️','💧','🏖️','🫧','🐚'], cloud: true } },
+  { id: 'st_milkmilk', name: '(학생) 밀크밀크', emoji: '🥛',
+    secs: ['st_milk1', 'st_milk2', 'st_milk3', 'st_milk4', 'st_milk5'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true,
+    bg: { top: '#c4ecff', bottom: '#f7fcff', deco: ['🥛','🌿','☁️','✨','🌼'], cloud: true } },
   { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
     bg: { top: '#9fdcaa', bottom: '#e8f8d8', deco: ['🌲','🌳','🍄','🌼','🐿️'], cloud: true } },
   { id: 'windmill', name: '바람개비 왕국', emoji: '🌀', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
@@ -1664,6 +2184,16 @@ function runSection(key, y, schoolName) {
     case 'enemiesA': return secEnemies(y, 3, ['👾','🤖','👻']);
     case 'enemiesB': return secEnemies(y, 3, ['🦖','🐊','🦂']);
     case 'gates': return secGates(y, 3);
+    case 'st_ghost1': return secGhostAct1(y);
+    case 'st_ghost2': return secGhostAct2(y);
+    case 'st_water1': return secWaterStart(y);
+    case 'st_water2': return secWaterRepeat(y);
+    case 'st_water3': return secWaterEnd(y);
+    case 'st_milk1': return secMilkStart(y);
+    case 'st_milk2': return secMilkNext(y);
+    case 'st_milk3': return secMilkPasture(y);
+    case 'st_milk4': return secMilkFactory(y);
+    case 'st_milk5': return secMilkFinale(y);
     default: return secPegs(y, 3);
   }
 }
@@ -1696,6 +2226,18 @@ function spotClear(x, y, rad) {
   for (const s of spinners) if (Math.hypot(x - s.cx, y - s.cy) < s.len + 50) return false;
   for (const b of letters)
     if (x > b.x - rad && x < b.x + b.w + rad && y > b.y - rad && y < b.y + b.h + rad) return false;
+  for (const b of solidBlocks)
+    if (x > b.x - rad && x < b.x + b.w + rad && y > b.y - rad && y < b.y + b.h + rad) return false;
+  for (const g of ghostOrbs) if (Math.hypot(x - g.x, y - g.y) < rad + g.r + 24) return false;
+  for (const tb of swimTubes) if (Math.hypot(x - tb.x, y - tb.y) < rad + tb.rx + 20) return false;
+  for (const dk of rubberDucks) if (Math.hypot(x - dk.x, y - dk.y) < rad + dk.r + 18) return false;
+  for (const cw of dairyCows) if (Math.hypot(x - cw.x, y - cw.y) < rad + cw.r + 18) return false;
+  for (const mc of milkCartons)
+    if (x > mc.x - rad && x < mc.x + mc.w + rad && y > mc.y - rad && y < mc.y + mc.h + rad) return false;
+  for (const md of milkDispensers) if (Math.hypot(x - md.x, y - md.y) < rad + 95) return false;
+  for (const wz of waterZones) {
+    if (wz.kind === 'pool' && x > wz.x - rad && x < wz.x + wz.w + rad && y > wz.y - rad && y < wz.y + wz.h + rad) return false;
+  }
   return true;
 }
 
@@ -1721,6 +2263,9 @@ function probeFlow(fy) {
       r.x += r.vx * dt; r.y += r.vy * dt;
       for (const w of walls) collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
       for (const g of pegs) collideCircle(r, g.x, g.y, g.r, false);
+      for (const b of solidBlocks) collideSolidBlock(r, b);
+      for (const dk of rubberDucks) collideCircle(r, dk.x, dk.y, dk.r, false);
+      for (const cw of dairyCows) collideCircle(r, cw.x, cw.y, cw.r, false);
       for (const s of spinners) for (const seg of s.segments())
         collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t);
       // 글자 블록은 실제 경기에서 깨져서 뚫리므로 프로브는 통과시킨다
@@ -1805,6 +2350,10 @@ function buildFinish(style, fy) {
     spinners.push(new Spinner(230, fy + 15, 110, 2.4, 2, 12, 3));
     spinners.push(new Spinner(450, fy + 95, 110, -2.4, 2, 12, 3));
     spinners.push(new Spinner(R - 230, fy + 200, 110, 2.6, 2, 12, 3));
+  } else if (style === 'open') {
+    // 탁 트인 바로 도착 구간 (학생 맵 등 자체 피날레가 있는 코스)
+    finishY = fy + 260;
+    return;
   } else {
     // center: 중앙 깔때기 (회전 장치가 휘저어서 바로 못 들어감)
     walls.push(new Wall(L, fy, 380, fy + 300));
@@ -1820,8 +2369,10 @@ function buildFinish(style, fy) {
 function buildMap(mapDef, previewOnly) {
   walls = []; pegs = []; spinners = []; letters = []; enemies = []; particles = []; items = []; holes = []; pads = []; traps = [];
   fans = []; bananas = []; slimes = [];
-  // 🍄 커지기 규칙 — 버섯숲·분열 연구소 맵은 최대 46 (전 맵 최소 통로 폭 124보다 작아 끼는 곳 없음)
-  growMax = (mapDef.mushroom || mapDef.cloneLab) ? 46 : 34;
+  solidBlocks = []; ghostOrbs = []; waterZones = []; swimTubes = []; rubberDucks = [];
+  dairyCows = []; milkCartons = []; milkDispensers = []; floatingTexts = [];
+  // 🍄 커지기 규칙 — 버섯숲·분열 연구소 맵은 최대 46 (워터파크는 튜브 구멍 통과를 위해 24로 제한)
+  growMax = mapDef.growMaxCap || ((mapDef.mushroom || mapDef.cloneLab) ? 46 : 34);
   growFactor = (mapDef.mushroom || mapDef.cloneLab) ? 1.22 : 1.35;
   cloneCap = mapDef.cloneLab ? 120 : 90;
   letterLog = [];
@@ -1887,8 +2438,10 @@ function buildMap(mapDef, previewOnly) {
 
   // 좌우 외벽 — 천장(위쪽 클램프 지점)까지 막아서 흔들린 구슬이
   // 깔때기 위 모서리를 넘어 벽 바깥 빈 통로로 빠지지 못하게 한다
-  walls.push(new Wall(L, -450, L, fy + 10));
-  walls.push(new Wall(R, -450, R, fy + 10));
+  const wallEndY = fstyle === 'open' ? finishY + 20 : fy + 10;
+  const leftBound = new Wall(L, -450, L, wallEndY); leftBound.isBoundary = true;
+  const rightBound = new Wall(R, -450, R, wallEndY); rightBound.isBoundary = true;
+  walls.push(leftBound, rightBound);
 
   // 좌우 벽 돌기 — 벽을 타고 직진 낙하하는 구슬을 안쪽으로 튕겨낸다 (좌우 엇갈리게)
   if (mapDef.sdChars) {
@@ -1901,8 +2454,8 @@ function buildMap(mapDef, previewOnly) {
   // 미리보기(미니맵) 빌드는 코스 모양만 필요 — 아이템류 배치는 생략
   if (!previewOnly) {
     // 편집기에서 직접 놓은 블랙홀·트램펄린이 있으면 자동 배치는 건너뛴다
-    const manualHoles = holes.length > 0;
-    const manualPads = pads.length > 0;
+    const manualHoles = holes.length > 0 || !!mapDef.noHoles;
+    const manualPads = pads.length > 0 || !!mapDef.noPads;
 
     // 1차 프로브: 구슬 흐름 파악
     let flow = probeFlow(fy);
@@ -1914,15 +2467,19 @@ function buildMap(mapDef, previewOnly) {
     const reachableBusy = makeReachable(flow, busyMin);
 
     // 아이템 뿌리기 (분신술 🪄 / 커지기 🍄) — 벽·기둥에 안 겹치고, 구슬이 자주 지나가는 길에만
-    const itemCount = Math.max(8, Math.floor((fy - 500) / 320));
+    const itemCount = mapDef.lightItems
+      ? Math.max(4, Math.floor((fy - 500) / 1100))
+      : Math.max(8, Math.floor((fy - 500) / 320));
+    const itemPool = mapDef.growMaxCap
+      ? ['slow', 'clone', 'mag', 'stun', 'slow', 'bomb', 'clone']
+      : ['clone', 'grow', 'bomb', 'slow', 'clone', 'mag', 'grow', 'stun', 'bomb'];
     let placed = 0, guard = 0;
     while (placed < itemCount && guard++ < itemCount * 90) {
       const ix = 130 + Math.random() * (WORLD_W - 260);
       const iy = 520 + ((placed + Math.random()) / itemCount) * (fy - 1150);
       if (!spotClear(ix, iy, 62)) continue;
       if (!reachableBusy(ix, iy, 1)) continue;
-      items.push(new Item(ix, iy,
-        ['clone', 'grow', 'bomb', 'slow', 'clone', 'mag', 'grow', 'stun', 'bomb'][placed % 9]));
+      items.push(new Item(ix, iy, itemPool[placed % itemPool.length]));
       placed++;
     }
 
@@ -2171,7 +2728,10 @@ function makeChainDef() {
     slime: defs.some(d => d.slime),
     mushroom: defs.some(d => d.mushroom),
     cloneLab: defs.some(d => d.cloneLab),
-    noHoles: defs.every(d => d.noHoles)
+    noHoles: defs.every(d => d.noHoles),
+    noPads: defs.every(d => d.noPads),
+    lightItems: defs.every(d => d.lightItems),
+    growMaxCap: defs.some(d => d.growMaxCap) ? Math.min(...defs.filter(d => d.growMaxCap).map(d => d.growMaxCap)) : 0
   };
 }
 
@@ -2282,11 +2842,60 @@ function renderMinimap() {
   mx.fillStyle = g;
   mx.fillRect(0, 60, WORLD_W, H - 60);
   const th = T();
+  // 미니맵 물 구간
+  for (const wz of waterZones) {
+    if (wz.kind === 'pool') {
+      mx.fillStyle = 'rgba(56,189,248,0.65)';
+      mx.fillRect(wz.x, wz.y, wz.w, wz.h);
+    } else {
+      mx.strokeStyle = 'rgba(56,189,248,0.85)';
+      mx.lineWidth = 42;
+      mx.beginPath(); mx.moveTo(wz.x1, wz.y1 - 18); mx.lineTo(wz.x2, wz.y2 - 18); mx.stroke();
+    }
+  }
   mx.lineCap = 'round';
-  mx.strokeStyle = th.wallOuter;
-  mx.lineWidth = 34;
   for (const w of walls) {
+    mx.strokeStyle = w.style === 'milkBlue' ? '#2563eb'
+      : w.style === 'milkGreen' ? '#1e7e34'
+      : w.style === 'milkWhite' ? '#94a3b8'
+      : w.style === 'ghost' ? '#a78bfa'
+      : w.style === 'waterSlide' ? '#0284c7'
+      : th.wallOuter;
+    mx.lineWidth = Math.max(34, w.t * 2.2);
     mx.beginPath(); mx.moveTo(w.x1, w.y1); mx.lineTo(w.x2, w.y2); mx.stroke();
+  }
+  // 미니맵 사각 기둥 · 유령 오브 · 튜브 · 오리 · 젖소 · 서울우유 블록 · 우유 아이콘
+  for (const b of solidBlocks) {
+    mx.fillStyle = '#6d28d9';
+    mx.fillRect(b.x, b.y, b.w, b.h);
+  }
+  for (const g of ghostOrbs) {
+    mx.fillStyle = 'rgba(233,213,255,0.92)';
+    mx.beginPath(); mx.arc(g.x, g.y, g.r + 12, 0, Math.PI * 2); mx.fill();
+  }
+  for (const tb of swimTubes) {
+    mx.strokeStyle = '#ef4444'; mx.lineWidth = 24;
+    mx.beginPath(); mx.ellipse(tb.x, tb.y, tb.rx, tb.ry + 12, 0, 0, Math.PI * 2); mx.stroke();
+  }
+  for (const dk of rubberDucks) {
+    mx.fillStyle = '#facc15';
+    mx.beginPath(); mx.arc(dk.x, dk.y, dk.r + 14, 0, Math.PI * 2); mx.fill();
+  }
+  for (const cw of dairyCows) {
+    mx.fillStyle = '#1f2937';
+    mx.beginPath(); mx.arc(cw.x, cw.y, cw.r + 10, 0, Math.PI * 2); mx.fill();
+    mx.fillStyle = '#ffffff';
+    mx.beginPath(); mx.arc(cw.x - 4, cw.y - 4, cw.r * 0.65, 0, Math.PI * 2); mx.fill();
+  }
+  for (const mc of milkCartons) {
+    mx.fillStyle = '#92542b';
+    mx.fillRect(mc.x, mc.y + 24, mc.w, mc.h - 24);
+    mx.fillStyle = '#1e7e34';
+    mx.fillRect(mc.x, mc.y, mc.w, 30);
+  }
+  for (const md of milkDispensers) {
+    mx.fillStyle = '#38bdf8';
+    mx.beginPath(); mx.arc(md.x, md.y, 44, 0, Math.PI * 2); mx.fill();
   }
   mx.strokeStyle = th.bumper;
   for (const tw of traps) {
@@ -2393,7 +3002,7 @@ function collideSegment(r, x1, y1, x2, y2, thick, surfVx = 0, surfVy = 0, extraB
   return true;
 }
 
-function collideCircle(r, cx, cy, cr, bouncy, surfVx = 0) {
+function collideCircle(r, cx, cy, cr, bouncy, surfVx = 0, silent = false) {
   let nx = r.x - cx, ny = r.y - cy;
   let dist = Math.hypot(nx, ny);
   const minDist = r.r + cr;
@@ -2404,10 +3013,83 @@ function collideCircle(r, cx, cy, cr, bouncy, surfVx = 0) {
   const rvx = r.vx - surfVx;
   const vn = rvx * nx + r.vy * ny;
   if (vn < 0) {
-    const e = bouncy ? 1.15 : RESTITUTION;
+    const e = typeof bouncy === 'number' ? bouncy : (bouncy ? 1.15 : RESTITUTION);
     r.vx = rvx - (1 + e) * vn * nx + surfVx;
     r.vy += -(1 + e) * vn * ny;
-    if (bouncy) beepBounce();
+    if (bouncy && !silent) beepBounce();
+  }
+  return true;
+}
+
+// 원 vs 고정 사각 기둥 (유령 모드가 기둥 안에서 끝나도 안전하게 밀어냄)
+function collideSolidBlock(r, b) {
+  if (r.x >= b.x && r.x <= b.x + b.w && r.y >= b.y && r.y <= b.y + b.h) {
+    const dl = r.x - b.x, dr = (b.x + b.w) - r.x;
+    const dt = r.y - b.y, db = (b.y + b.h) - r.y;
+    const m = Math.min(dl, dr, dt, db);
+    if (m === db) { r.y = b.y + b.h + r.r + 1; if (r.vy < 40) r.vy = 130; }
+    else if (m === dl) { r.x = b.x - r.r - 1; if (r.vx > -40) r.vx = -150; }
+    else if (m === dr) { r.x = b.x + b.w + r.r + 1; if (r.vx < 40) r.vx = 150; }
+    else { r.y = b.y - r.r - 1; if (r.vy > -40) r.vy = -120; }
+    return true;
+  }
+  const cx = Math.max(b.x, Math.min(r.x, b.x + b.w));
+  const cy = Math.max(b.y, Math.min(r.y, b.y + b.h));
+  let nx = r.x - cx, ny = r.y - cy;
+  let dist = Math.hypot(nx, ny);
+  if (dist >= r.r || dist === 0) return false;
+  nx /= dist; ny /= dist;
+  r.x += nx * (r.r - dist);
+  r.y += ny * (r.r - dist);
+  const vn = r.vx * nx + r.vy * ny;
+  if (vn < 0) {
+    r.vx += -(1 + 0.55) * vn * nx;
+    r.vy += -(1 + 0.55) * vn * ny;
+  }
+  // 평평한 윗면에 걸치지 않도록 옆으로 굴려준다
+  if (ny < -0.85 && Math.abs(r.vx) < 75) {
+    r.vx += (r.x < b.x + b.w / 2 ? -1 : 1) * 36;
+  }
+  return true;
+}
+
+// 원 vs 깨부술 수 있는 서울우유 블록
+function collideMilkCarton(r, b) {
+  if (b.dead) return false;
+  const cx = Math.max(b.x, Math.min(r.x, b.x + b.w));
+  const cy = Math.max(b.y, Math.min(r.y, b.y + b.h));
+  let nx = r.x - cx, ny = r.y - cy;
+  let dist = Math.hypot(nx, ny);
+  if (dist >= r.r) return false;
+  if (dist === 0) { nx = 0; ny = -1; dist = 0.01; }
+  else { nx /= dist; ny /= dist; }
+  r.x += nx * (r.r - dist);
+  r.y += ny * (r.r - dist);
+  const vn = r.vx * nx + r.vy * ny;
+  const speed = Math.hypot(r.vx, r.vy);
+  if (vn < 0) {
+    r.vx += -(1 + 0.78) * vn * nx;
+    r.vy += -(1 + 0.78) * vn * ny;
+  }
+  if (ny < -0.85 && Math.abs(r.vx) < 70) {
+    r.vx += (r.x < b.x + b.w / 2 ? -1 : 1) * 40;
+  }
+  if (b.hitCd <= 0 && speed > 35) {
+    b.hp--;
+    b.hitCd = 0.09;
+    b.shake = 0.28;
+    if (b.hp <= 0) {
+      b.dead = true;
+      const mx = b.x + b.w / 2, my = b.y + b.h / 2;
+      burstParticles(mx, my, '#ffffff', 12);
+      burstParticles(mx, my - 18, '#2e8b3c', 7);
+      burstParticles(mx, my + 12, '#a16236', 7);
+      spawnFloatText(mx, my - 24, '팍! 🥛', '#1e7e34');
+      playCartonBreak(true);
+    } else {
+      burstParticles(cx, cy, '#ffffff', 5);
+      playCartonBreak(false);
+    }
   }
   return true;
 }
@@ -2527,6 +3209,66 @@ function stepPhysics(dt) {
   letters.forEach(b => { if (b.shake > 0) b.shake -= dt; });
   letters = letters.filter(b => !b.dead);
   pads.forEach(p => { if (p.squish > 0) p.squish -= dt; });
+  // 학생 맵 전용 오브젝트 타이머 & 애니메이션 갱신
+  ghostOrbs.forEach(g => { if (g.pulse > 0) g.pulse = Math.max(0, g.pulse - dt); });
+  swimTubes.forEach(tb => {
+    if (tb.squish > 0) tb.squish = Math.max(0, tb.squish - dt);
+    if (tb.glow > 0) tb.glow = Math.max(0, tb.glow - dt);
+  });
+  rubberDucks.forEach(dk => {
+    if (dk.squish > 0) dk.squish = Math.max(0, dk.squish - dt);
+    if (dk.quackCd > 0) dk.quackCd = Math.max(0, dk.quackCd - dt);
+  });
+  dairyCows.forEach(cw => {
+    if (cw.wobble > 0) cw.wobble = Math.max(0, cw.wobble - dt);
+    if (cw.mooCd > 0) cw.mooCd = Math.max(0, cw.mooCd - dt);
+  });
+  milkCartons.forEach(mc => {
+    if (mc.shake > 0) mc.shake = Math.max(0, mc.shake - dt);
+    if (mc.hitCd > 0) mc.hitCd = Math.max(0, mc.hitCd - dt);
+  });
+  if (milkCartons.some(mc => mc.dead)) milkCartons = milkCartons.filter(mc => !mc.dead);
+  waterZones.forEach(wz => {
+    if (wz.kind !== 'pool') return;
+    for (const f of wz.fish) {
+      f.x += f.vx * dt;
+      if (f.x < wz.x + 48) { f.x = wz.x + 48; f.vx = Math.abs(f.vx); }
+      if (f.x > wz.x + wz.w - 48) { f.x = wz.x + wz.w - 48; f.vx = -Math.abs(f.vx); }
+    }
+    for (const b of wz.bubbles) {
+      b.y -= b.vy * dt;
+      if (b.y < wz.y + 12) {
+        b.y = wz.y + wz.h - 10;
+        b.x = wz.x + 30 + Math.random() * (wz.w - 60);
+      }
+    }
+  });
+  milkDispensers.forEach(md => {
+    md.timer += dt;
+    if (md.pouring && Math.random() < 0.45) {
+      const sx = md.x + md.dir * 20, sy = md.y + 18;
+      const spread = (Math.random() - 0.5) * 34;
+      particles.push({
+        x: sx + spread * 0.4, y: sy + Math.random() * 14,
+        vx: md.dir * (55 + Math.random() * 55) + spread * 1.4,
+        vy: 140 + Math.random() * 140,
+        life: 0.42 + Math.random() * 0.22,
+        color: '#ffffff', size: 4 + Math.random() * 4,
+        rot: 0, vr: 0
+      });
+    }
+  });
+  for (const ft of floatingTexts) { ft.y += ft.vy * dt; ft.life -= dt; }
+  if (floatingTexts.length) floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+  // 유령 모드 잔상 기록 (프레임당 1회)
+  for (const r of runners) {
+    if (r.ghostT > 0 && !r.finished) {
+      r.ghostTrail.push({ x: r.x, y: r.y });
+      if (r.ghostTrail.length > 7) r.ghostTrail.shift();
+    } else if (r.ghostTrail.length) {
+      r.ghostTrail.length = 0;
+    }
+  }
   for (const p of particles) {
     p.x += p.vx * dt; p.y += p.vy * dt;
     p.vy += 900 * dt; p.rot += p.vr * dt; p.life -= dt;
@@ -2550,6 +3292,11 @@ function stepPhysics(dt) {
       // 얼음 경직: 그 자리에 꽁꽁 얼어붙는다
       if (r.stunT > 0) { r.stunT -= sub; r.vx = 0; r.vy = 0; continue; }
       let gm = rubber ? rubber(r) : 1;
+      if (r.ghostT > 0) r.ghostT = Math.max(0, r.ghostT - sub);
+      if (r.ghostCd > 0) r.ghostCd = Math.max(0, r.ghostCd - sub);
+      if (r.milkBoostT > 0) r.milkBoostT = Math.max(0, r.milkBoostT - sub);
+      if (r.waterJumpCd > 0) r.waterJumpCd = Math.max(0, r.waterJumpCd - sub);
+      if (r.tubePassT > 0) r.tubePassT = Math.max(0, r.tubePassT - sub);
       if (r.slowT > 0) {
         // 달팽이 감속: 중력을 줄이고 속도를 계속 깎는다
         r.slowT -= sub;
@@ -2557,7 +3304,118 @@ function stepPhysics(dt) {
         r.vx *= 1 - 1.8 * sub;
         r.vy *= 1 - 1.8 * sub;
       }
-      r.vy += GRAVITY * gm * sub;
+      // 워터파크 물 물리: 달팽이 버프(0.35/1.8)보단 빠르고 원래 속도보단 느리게 + 첨벙 점프로 역전!
+      let curWater = null;
+      for (const wz of waterZones) {
+        if (wz.kind === 'pool') {
+          if (r.x >= wz.x && r.x <= wz.x + wz.w && r.y >= wz.y && r.y <= wz.y + wz.h) {
+            curWater = { wz, pool: true };
+            break;
+          }
+        } else {
+          const dx = wz.x2 - wz.x1, dy = wz.y2 - wz.y1;
+          const len = Math.hypot(dx, dy);
+          if (!len) continue;
+          const t = ((r.x - wz.x1) * dx + (r.y - wz.y1) * dy) / (len * len);
+          if (t < -0.02 || t > 1.02) continue;
+          const px = wz.x1 + dx * t, py = wz.y1 + dy * t;
+          let unx = dy / len, uny = -dx / len;
+          if (uny > 0) { unx = -unx; uny = -uny; }
+          const h = (r.x - px) * unx + (r.y - py) * uny;
+          if (h >= -10 && h <= wz.depth + r.r * 0.65) {
+            curWater = { wz, pool: false, unx, uny, dx: dx / len, dy: dy / len, h };
+            break;
+          }
+        }
+      }
+      if (curWater) {
+        if (!r.inWater) {
+          burstParticles(r.x, r.y, '#7dd3fc', curWater.pool ? 12 : 7);
+          burstParticles(r.x, r.y, '#ffffff', 4);
+          playSplash(curWater.pool);
+          if (curWater.pool) spawnFloatText(r.x, r.y - 24, '첨벙! 💧', '#0284c7');
+        }
+        if (curWater.pool) {
+          // 물이 꽉 찬 풀: 점점 가라앉으며 밑으로 통과 (달팽이보다 빠르고 공기보다 느리게)
+          gm *= 0.60;
+          r.vx *= 1 - 1.15 * sub;
+          r.vy *= 1 - 1.15 * sub;
+          r.vx += Math.sin(performance.now() * 0.002 + r.y * 0.015) * 95 * sub;
+          // 가끔 보글보글 가벼운 첨벙 튐 (역전 변수)
+          if (r.waterJumpCd <= 0 && r.y > curWater.wz.y + 50 && r.y < curWater.wz.y + curWater.wz.h - 45 && Math.random() < 1.35 * sub) {
+            r.vy -= 140 + Math.random() * 140;
+            r.vx += (Math.random() - 0.5) * 260;
+            r.waterJumpCd = 0.85 + Math.random() * 0.45;
+            burstParticles(r.x, r.y, '#bae6fd', 5);
+          }
+        } else {
+          // 경사로 위 물: 달팽이보다 빠르고 공기보다 살짝 느리게 + 첨벙 점프!
+          gm *= 0.72;
+          r.vx *= 1 - 0.85 * sub;
+          r.vy *= 1 - 0.85 * sub;
+          if (r.waterJumpCd <= 0 && curWater.h < curWater.wz.depth * 0.9 && Math.random() < 4.8 * sub) {
+            let dtx = curWater.dx, dty = curWater.dy;
+            if (dty < 0) { dtx = -dtx; dty = -dty; }
+            const jPow = 370 + Math.random() * 220;
+            r.vx += curWater.unx * jPow * 0.4 + dtx * (155 + Math.random() * 175);
+            r.vy += curWater.uny * jPow - 85;
+            r.waterJumpCd = 0.52 + Math.random() * 0.36;
+            burstParticles(r.x, r.y, '#7dd3fc', 7);
+            burstParticles(r.x, r.y, '#ffffff', 4);
+            playSplash(false);
+            if (Math.random() < 0.45) spawnFloatText(r.x, r.y - 24, '첨벙! ⬆️', '#0284c7');
+          }
+        }
+      } else if (r.inWater) {
+        // 물에서 빠져나올 때 잔물방울
+        burstParticles(r.x, r.y, '#bae6fd', 5);
+      }
+      r.inWater = !!curWater;
+
+      // 밀크밀크 흘러내리는 우유 접촉 → 2.5초간 속도 +10%!
+      for (const md of milkDispensers) {
+        if (!md.pouring) continue;
+        const sx = md.x + md.dir * 20, sy = md.y + 18;
+        const ax0 = md.dir * 0.28, ay0 = 1;
+        const al = Math.hypot(ax0, ay0);
+        const ax = ax0 / al, ay = ay0 / al;
+        const rx = r.x - sx, ry = r.y - sy;
+        const proj = rx * ax + ry * ay;
+        if (proj < -10 || proj > md.streamLen) continue;
+        const perp = Math.abs(rx * (-ay) + ry * ax);
+        const halfW = 18 + Math.max(0, proj / md.streamLen) * (md.streamSpread - 18);
+        if (perp <= halfW + r.r) {
+          const fresh = r.milkBoostT <= 0.15;
+          r.milkBoostT = 2.5;
+          if (fresh) {
+            playMilkBoost();
+            burstParticles(r.x, r.y, '#ffffff', 9);
+            spawnFloatText(r.x, r.y - 26, '🥛 +10% 가속!', '#0284c7');
+          }
+          break;
+        }
+      }
+
+      // 유령 통과 오브 접촉 → 3초 동안 장애물 상관없이 모두 통과!
+      for (const orb of ghostOrbs) {
+        if (Math.hypot(r.x - orb.x, r.y - orb.y) < r.r + orb.r) {
+          if (r.ghostT < 2.65) {
+            const fresh = r.ghostT <= 0.1;
+            r.ghostT = 3.0;
+            orb.pulse = 0.55;
+            if (fresh && r.ghostCd <= 0) {
+              r.ghostCd = 0.55;
+              playGhostSound();
+              burstParticles(orb.x, orb.y, '#c4b5fd', 14);
+              spawnFloatText(r.x, r.y - 28, '👻 3초 통과!', '#e9d5ff');
+            }
+          }
+        }
+      }
+
+      const milkMult = r.milkBoostT > 0 ? 1.10 : 1.0;
+      const ghostGrav = r.ghostT > 0 ? 0.68 : 1.0;
+      r.vy += GRAVITY * gm * milkMult * ghostGrav * sub;
       // 슬라임 속: 움직일 수는 있지만 아주 느리다
       for (const sl of slimes) {
         if (Math.hypot(r.x - sl.x, r.y - sl.y) < sl.r) {
@@ -2625,71 +3483,133 @@ function stepPhysics(dt) {
       }
       if (r.swallowed) continue;
 
+      const ghosting = r.ghostT > 0;
+      // 유령 통과 중에는 둥실둥실 안정적인 속도로 장애물을 통과 (카메라로 또렷하게 감상!)
+      if (ghosting && r.vy > 700) r.vy = 700;
       const speed = Math.hypot(r.vx, r.vy);
-      if (speed > MAX_SPEED) { r.vx *= MAX_SPEED / speed; r.vy *= MAX_SPEED / speed; }
-      r.x += r.vx * sub;
-      r.y += r.vy * sub;
-      r.spin += (r.vx * 0.002);
+      const maxSp = MAX_SPEED * milkMult;
+      if (speed > maxSp) { r.vx *= maxSp / speed; r.vy *= maxSp / speed; }
+      r.x += r.vx * sub * milkMult;
+      r.y += r.vy * sub * milkMult;
+      r.spin += (r.vx * 0.002 * milkMult);
 
-      for (const w of walls) collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
-      // 사라지는 바닥: 닫혀 있을 때만 밟을 수 있다
-      for (const tw of traps) if (!tw.open) collideSegment(r, tw.x1, tw.y1, tw.x2, tw.y2, tw.t);
+      for (const w of walls) {
+        if (ghosting && !w.isBoundary) continue;
+        collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
+      }
       if (!gateOpen) for (const w of gateWalls) collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
-      // 움직이는 도착문: 문틈을 뺀 좌우 바닥이 좌우로 왕복 (바깥쪽이 높아 문틈으로 굴러온다)
-      if (movingGate) {
-        const g = movingGate, sv = g.dir * g.speed;
-        collideSegment(r, -40, g.y - g.tilt, g.x - g.gapW / 2, g.y, g.t, sv, 0);
-        collideSegment(r, g.x + g.gapW / 2, g.y, WORLD_W + 40, g.y - g.tilt, g.t, sv, 0);
-      }
-      // 트램펄린: 떨어지면서 밟았을 때만 강하게 위로 발사 (밑에서 올라올 땐 통과)
-      for (const pd of pads) {
-        if (pd.dead || r.vy <= 60) continue;
-        if (Math.abs(r.x - pd.x) > pd.w / 2 + r.r * 0.5) continue;
-        if (r.y > pd.y + 6 || pd.y - r.y > r.r + 12) continue;
-        r.y = pd.y - r.r - 4;
-        r.vy = -(1250 + Math.random() * 350);
-        r.vx += (Math.random() - 0.5) * 260;
-        pd.squish = 0.3;
-        burstParticles(pd.x, pd.y, '#f6ad55', 6);
-        beep(700, 0.1, 'triangle', 0.15);
-        beep(1050, 0.12, 'triangle', 0.12, 0.06);
-        // 5번 튕기면 펑 터지며 사라진다
-        pd.left--;
-        if (pd.left <= 0) {
-          pd.dead = true;
-          burstParticles(pd.x, pd.y, '#f6ad55', 20);
-          beep(420, 0.25, 'triangle', 0.18);
+      if (!ghosting) {
+        // 사라지는 바닥: 닫혀 있을 때만 밟을 수 있다
+        for (const tw of traps) if (!tw.open) collideSegment(r, tw.x1, tw.y1, tw.x2, tw.y2, tw.t);
+        // 움직이는 도착문: 문틈을 뺀 좌우 바닥이 좌우로 왕복 (바깥쪽이 높아 문틈으로 굴러온다)
+        if (movingGate) {
+          const g = movingGate, sv = g.dir * g.speed;
+          collideSegment(r, -40, g.y - g.tilt, g.x - g.gapW / 2, g.y, g.t, sv, 0);
+          collideSegment(r, g.x + g.gapW / 2, g.y, WORLD_W + 40, g.y - g.tilt, g.t, sv, 0);
         }
-        break;
-      }
-      // 바나나 껍질: 밟으면 이상한 방향으로 쭉 미끄러진다 (1회용)
-      for (const bn of bananas) {
-        if (bn.dead) continue;
-        if (Math.hypot(r.x - bn.x, r.y - bn.y) > r.r + 18) continue;
-        bn.dead = true;
-        const slipDir = Math.random() < 0.5 ? -1 : 1;
-        r.vx = slipDir * (450 + Math.random() * 500);
-        r.vy = -(150 + Math.random() * 350);
-        r.spin += slipDir * 3;
-        burstParticles(bn.x, bn.y, '#f6e05e', 14);
-        beep(500, 0.08, 'square', 0.15);
-        beep(300, 0.12, 'square', 0.12, 0.06);
-        break;
-      }
-      for (const p of pegs) collideCircle(r, p.x, p.y, p.r, p.bouncy);
-      for (const s of spinners) {
-        for (const seg of s.segments()) {
-          const relX = r.x - s.cx, relY = r.y - s.cy;
-          const surfVx = -s.omega * relY, surfVy = s.omega * relX;
-          collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t, surfVx, surfVy, 0.1);
+        // 트램펄린: 떨어지면서 밟았을 때만 강하게 위로 발사 (밑에서 올라올 땐 통과)
+        for (const pd of pads) {
+          if (pd.dead || r.vy <= 60) continue;
+          if (Math.abs(r.x - pd.x) > pd.w / 2 + r.r * 0.5) continue;
+          if (r.y > pd.y + 6 || pd.y - r.y > r.r + 12) continue;
+          r.y = pd.y - r.r - 4;
+          r.vy = -(1250 + Math.random() * 350);
+          r.vx += (Math.random() - 0.5) * 260;
+          pd.squish = 0.3;
+          burstParticles(pd.x, pd.y, '#f6ad55', 6);
+          beep(700, 0.1, 'triangle', 0.15);
+          beep(1050, 0.12, 'triangle', 0.12, 0.06);
+          // 5번 튕기면 펑 터지며 사라진다
+          pd.left--;
+          if (pd.left <= 0) {
+            pd.dead = true;
+            burstParticles(pd.x, pd.y, '#f6ad55', 20);
+            beep(420, 0.25, 'triangle', 0.18);
+          }
+          break;
         }
-      }
-      for (const b of letters) {
-        if (Math.abs(r.y - b.y) > 160 || b.dead) continue;
-        collideRect(r, b);
-      }
-      for (const e of enemies) {
-        if (collideCircle(r, e.x, e.y, e.r, true, e.vx)) beepBounce(200);
+        // 바나나 껍질: 밟으면 이상한 방향으로 쭉 미끄러진다 (1회용)
+        for (const bn of bananas) {
+          if (bn.dead) continue;
+          if (Math.hypot(r.x - bn.x, r.y - bn.y) > r.r + 18) continue;
+          bn.dead = true;
+          const slipDir = Math.random() < 0.5 ? -1 : 1;
+          r.vx = slipDir * (450 + Math.random() * 500);
+          r.vy = -(150 + Math.random() * 350);
+          r.spin += slipDir * 3;
+          burstParticles(bn.x, bn.y, '#f6e05e', 14);
+          beep(500, 0.08, 'square', 0.15);
+          beep(300, 0.12, 'square', 0.12, 0.06);
+          break;
+        }
+        for (const p of pegs) collideCircle(r, p.x, p.y, p.r, p.bouncy);
+        for (const s of spinners) {
+          for (const seg of s.segments()) {
+            const relX = r.x - s.cx, relY = r.y - s.cy;
+            const surfVx = -s.omega * relY, surfVy = s.omega * relX;
+            collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t, surfVx, surfVy, 0.1);
+          }
+        }
+        for (const b of letters) {
+          if (Math.abs(r.y - b.y) > 160 || b.dead) continue;
+          collideRect(r, b);
+        }
+        for (const e of enemies) {
+          if (collideCircle(r, e.x, e.y, e.r, true, e.vx)) beepBounce(200);
+        }
+        // 고정 사각 기둥 장애물
+        for (const b of solidBlocks) {
+          if (Math.abs(r.y - (b.y + b.h / 2)) > b.h + 60) continue;
+          collideSolidBlock(r, b);
+        }
+        // 워터파크 튜브: 양옆 튜브 테두리는 튕기고, 가운데 구멍은 그대로 통과!
+        for (const tb of swimTubes) {
+          if (Math.abs(r.y - tb.y) > tb.ry + r.r + 40) continue;
+          const rimR = Math.max(12, (tb.rx - tb.holeR) * 0.5);
+          const rimOff = tb.holeR + rimR;
+          const hitL = collideCircle(r, tb.x - rimOff, tb.y, rimR, 0.92, 0, true);
+          const hitR = collideCircle(r, tb.x + rimOff, tb.y, rimR, 0.92, 0, true);
+          if (hitL || hitR) { tb.squish = 0.32; beepBounce(420); }
+          else if (Math.abs(r.x - tb.x) < tb.holeR && Math.abs(r.y - tb.y) < tb.ry + r.r * 0.4 && r.vy > 0 && r.tubePassT <= 0) {
+            r.tubePassT = 0.55;
+            tb.glow = 0.55;
+            r.vx += (tb.x - r.x) * 1.4;
+            r.vy = Math.max(r.vy, 340);
+            playTubePass();
+            burstParticles(tb.x, tb.y, '#7dd3fc', 8);
+            spawnFloatText(tb.x, tb.y - 26, '통과! ✨', '#0284c7');
+          }
+        }
+        // 워터파크 노란 오리: 부딪히면 통통 튕기며 꽥꽥!
+        for (const dk of rubberDucks) {
+          if (Math.abs(r.y - dk.y) > dk.r + r.r + 20) continue;
+          if (collideCircle(r, dk.x, dk.y, dk.r, 1.02, 0, true)) {
+            dk.squish = 0.38;
+            if (dk.quackCd <= 0) {
+              dk.quackCd = 0.28;
+              playQuack();
+              spawnFloatText(dk.x + (dk.flip ? -16 : 16), dk.y - dk.r - 16, '꽥꽥!', '#d97706');
+              burstParticles(dk.x, dk.y - dk.r * 0.4, '#fde047', 6);
+            }
+          }
+        }
+        // 밀크밀크 물리 젖소: 귀여운 얼룩 젖소와 물리 충돌!
+        for (const cw of dairyCows) {
+          if (Math.abs(r.y - cw.y) > cw.r + r.r + 20) continue;
+          if (collideCircle(r, cw.x, cw.y, cw.r, 0.86, 0, true)) {
+            cw.wobble = 0.42;
+            if (cw.mooCd <= 0) {
+              cw.mooCd = 0.36;
+              playMooBoing();
+              burstParticles(cw.x, cw.y - cw.r * 0.3, '#ffffff', 5);
+            }
+          }
+        }
+        // 밀크밀크 깨부술 수 있는 서울우유 블록!
+        for (const mc of milkCartons) {
+          if (mc.dead || Math.abs(r.y - (mc.y + mc.h / 2)) > mc.h + 50) continue;
+          collideMilkCarton(r, mc);
+        }
       }
       if (r.y < -400) { r.y = -400; r.vy = Math.abs(r.vy) * 0.3; }
       if (r.x < r.r) { r.x = r.r; r.vx = Math.abs(r.vx) * 0.5; }
@@ -3159,6 +4079,7 @@ function render() {
   drawMap();
   drawParticles();
   drawRunners();
+  drawMapForeground();
 
   ctx.restore();
   drawProgressBar(W, H);
@@ -3368,15 +4289,47 @@ function drawSdBanner() {
 
 function drawMap() {
   const th = T();
+  const now = performance.now() / 1000;
+
+  // 워터파크 물 구간 (배경 레이어: 깊은 풀 + 경사로 얕은 물)
+  for (const wz of waterZones) drawWaterZoneBack(wz, now);
+
+  // 밀크밀크 우유 아이콘 + 흘러내리는 우유 스트림 (벽·구슬 뒤에서 자연스럽게 흘러내림)
+  for (const md of milkDispensers) drawMilkDispenser(md, now);
+
+  // 워터파크 튜브 뒷면 반원 (구슬이 튜브 안으로 들어가는 입체 연출!)
+  for (const tb of swimTubes) drawSwimTubeBack(tb, now);
+
   ctx.lineCap = 'round';
   for (const w of walls) {
-    ctx.strokeStyle = th.wallOuter;
+    let outer = th.wallOuter, inner = th.wallInner, stripe = null;
+    if (w.style === 'ghost')       { outer = '#4c1d95'; inner = '#c4b5fd'; }
+    else if (w.style === 'waterSlide') { outer = '#0369a1'; inner = '#7dd3fc'; }
+    else if (w.style === 'milkWhite')  { outer = '#94a3b8'; inner = '#ffffff'; }
+    else if (w.style === 'milkBlue')   { outer = '#1d4ed8'; inner = '#60a5fa'; stripe = 'rgba(255,255,255,0.72)'; }
+    else if (w.style === 'milkGreen')  { outer = '#14532d'; inner = '#22c55e'; stripe = 'rgba(187,247,208,0.48)'; }
+    ctx.strokeStyle = outer;
     ctx.lineWidth = w.t + 6;
     ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
-    ctx.strokeStyle = th.wallInner;
+    ctx.strokeStyle = inner;
     ctx.lineWidth = w.t;
     ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+    if (stripe) {
+      ctx.strokeStyle = stripe;
+      ctx.lineWidth = Math.max(3, w.t * 0.28);
+      ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+    }
   }
+  // 고정 사각 기둥 (유령 맵 기둥 등)
+  for (const b of solidBlocks) drawSolidBlock(b);
+  // 깨부술 수 있는 서울우유 블록
+  for (const mc of milkCartons) drawSeoulMilkBlock(mc);
+  // 유령 통과 오브 (3초간 장애물 모두 통과)
+  for (const orb of ghostOrbs) drawGhostOrb(orb, now);
+  // 워터파크 노란 오리 (꽥꽥!)
+  for (const dk of rubberDucks) drawRubberDuck(dk, now);
+  // 밀크밀크 물리 젖소
+  for (const cw of dairyCows) drawDairyCow(cw, now);
   // 사라지는 바닥
   for (const tw of traps) {
     const p = tw.timer % tw.period;
@@ -3474,7 +4427,6 @@ function drawMap() {
   }
   // 아이템
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const now = performance.now() / 1000;
   for (const it of items) {
     const bobY = Math.sin(now * 3 + it.bob) * 6;
     ctx.save();
@@ -3610,6 +4562,659 @@ function drawMap() {
   }
 }
 
+// ==========================================================
+//  학생 아이디어 맵 전용 고퀄리티 벡터 렌더링
+// ==========================================================
+
+// 귀여운 유령 캐릭터 (무텔라 도안 그대로: 작은 팔 + 반짝 눈 + ω 입 + 물결 밑단)
+function drawCuteGhost(x, y, s, alpha = 1) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalAlpha = alpha;
+  // 몸통 (머리 + 양옆 작은 팔 + 물결 밑단)
+  const grad = ctx.createLinearGradient(0, -s, 0, s);
+  grad.addColorStop(0, '#ffffff');
+  grad.addColorStop(1, '#ede9fe');
+  ctx.fillStyle = grad;
+  ctx.strokeStyle = '#3b2468';
+  ctx.lineWidth = Math.max(2, s * 0.085);
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.68, s * 0.62);
+  ctx.lineTo(-s * 0.68, -s * 0.08);
+  // 왼쪽 작은 팔
+  ctx.quadraticCurveTo(-s * 1.02, -s * 0.16, -s * 0.94, -s * 0.36);
+  ctx.quadraticCurveTo(-s * 0.84, -s * 0.52, -s * 0.62, -s * 0.42);
+  // 둥근 머리
+  ctx.bezierCurveTo(-s * 0.55, -s * 0.98, s * 0.55, -s * 0.98, s * 0.62, -s * 0.42);
+  // 오른쪽 작은 팔
+  ctx.quadraticCurveTo(s * 0.84, -s * 0.52, s * 0.94, -s * 0.36);
+  ctx.quadraticCurveTo(s * 1.02, -s * 0.16, s * 0.68, -s * 0.08);
+  ctx.lineTo(s * 0.68, s * 0.62);
+  // 물결 밑단 (3개 봉우리)
+  ctx.quadraticCurveTo(s * 0.46, s * 0.84, s * 0.23, s * 0.64);
+  ctx.quadraticCurveTo(0, s * 0.86, -s * 0.23, s * 0.64);
+  ctx.quadraticCurveTo(-s * 0.46, s * 0.84, -s * 0.68, s * 0.62);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // 볼 터치
+  ctx.fillStyle = 'rgba(244,114,182,0.45)';
+  ctx.beginPath();
+  ctx.ellipse(-s * 0.36, -s * 0.24, s * 0.11, s * 0.07, 0, 0, Math.PI * 2);
+  ctx.ellipse(s * 0.36, -s * 0.24, s * 0.11, s * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 반짝이는 까만 눈
+  ctx.fillStyle = '#1e1b4b';
+  ctx.beginPath();
+  ctx.arc(-s * 0.23, -s * 0.40, s * 0.105, 0, Math.PI * 2);
+  ctx.arc(s * 0.23, -s * 0.40, s * 0.105, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(-s * 0.26, -s * 0.43, s * 0.04, 0, Math.PI * 2);
+  ctx.arc(s * 0.20, -s * 0.43, s * 0.04, 0, Math.PI * 2);
+  ctx.fill();
+  // 귀여운 ω 입
+  ctx.strokeStyle = '#1e1b4b';
+  ctx.lineWidth = Math.max(1.6, s * 0.075);
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(-s * 0.06, -s * 0.28, s * 0.06, 0.15, Math.PI - 0.1);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(s * 0.06, -s * 0.28, s * 0.06, 0.1, Math.PI - 0.15);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawGhostOrb(orb, now) {
+  ctx.save();
+  ctx.translate(orb.x, orb.y);
+  const pulseBoost = orb.pulse > 0 ? orb.pulse * 22 : 0;
+  const r = orb.r + Math.sin(now * 3.2 + orb.phase) * 3;
+  // 몽환적 후광
+  const aura = ctx.createRadialGradient(0, 0, r * 0.2, 0, 0, r * 1.55 + pulseBoost);
+  aura.addColorStop(0, 'rgba(233,213,255,0.65)');
+  aura.addColorStop(0.55, 'rgba(167,139,250,0.34)');
+  aura.addColorStop(1, 'rgba(139,92,246,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.55 + pulseBoost, 0, Math.PI * 2); ctx.fill();
+  // 반투명 오브 원판
+  ctx.fillStyle = 'rgba(245,243,255,0.22)';
+  ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = orb.pulse > 0 ? '#ffffff' : 'rgba(221,214,254,0.92)';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  // 회전하는 마법 점선 링
+  ctx.save();
+  ctx.rotate(now * 1.1 + orb.phase);
+  ctx.strokeStyle = 'rgba(196,181,253,0.75)';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([10, 9]);
+  ctx.beginPath(); ctx.arc(0, 0, r + 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+  // 안쪽의 귀여운 유령 (살짝 둥실둥실)
+  drawCuteGhost(0, Math.sin(now * 3.6 + orb.phase) * 4 - 2, r * 0.56, 0.96);
+  // 작은 힌트 배지
+  ctx.font = '800 13px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(30,27,75,0.82)';
+  ctx.beginPath(); ctx.roundRect(-34, r - 9, 68, 20, 10); ctx.fill();
+  ctx.fillStyle = '#e9d5ff';
+  ctx.fillText('3초 통과', 0, r + 1);
+  ctx.restore();
+}
+
+function drawSolidBlock(b) {
+  ctx.save();
+  const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+  g.addColorStop(0, '#4c2a85');
+  g.addColorStop(0.55, '#3b1f6e');
+  g.addColorStop(1, '#26134a');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.roundRect(b.x, b.y, b.w, b.h, 10);
+  ctx.fill();
+  // 안쪽 하이라이트 테두리
+  ctx.strokeStyle = 'rgba(196,181,253,0.75)';
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(b.x + 6, b.y + 6, b.w - 12, b.h - 12, 6);
+  ctx.stroke();
+  // 유령 저택 석재 줄눈 느낌
+  ctx.strokeStyle = 'rgba(167,139,250,0.22)';
+  ctx.lineWidth = 1.5;
+  for (let yy = b.y + 36; yy < b.y + b.h - 20; yy += 38) {
+    ctx.beginPath(); ctx.moveTo(b.x + 8, yy); ctx.lineTo(b.x + b.w - 8, yy); ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 워터파크 물 구간 — 배경 레이어
+function drawWaterZoneBack(wz, now) {
+  ctx.save();
+  if (wz.kind === 'pool') {
+    const g = ctx.createLinearGradient(0, wz.y, 0, wz.y + wz.h);
+    g.addColorStop(0, 'rgba(56,189,248,0.62)');
+    g.addColorStop(0.45, 'rgba(14,165,233,0.68)');
+    g.addColorStop(1, 'rgba(2,132,199,0.74)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    // 물결치는 윗면
+    ctx.moveTo(wz.x, wz.y);
+    for (let x = wz.x; x <= wz.x + wz.w; x += 24) {
+      ctx.lineTo(x, wz.y + Math.sin(x * 0.025 + now * 3.2) * 9);
+    }
+    // 물결치는 아랫면 (도안의 물결 테두리 그대로!)
+    ctx.lineTo(wz.x + wz.w, wz.y + wz.h);
+    for (let x = wz.x + wz.w; x >= wz.x; x -= 24) {
+      ctx.lineTo(x, wz.y + wz.h + Math.sin(x * 0.025 - now * 2.6) * 8);
+    }
+    ctx.closePath();
+    ctx.fill();
+    // 햇살 빛줄기
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    for (let i = 0; i < 4; i++) {
+      const rx = wz.x + 90 + i * 200 + Math.sin(now + i) * 18;
+      ctx.beginPath();
+      ctx.moveTo(rx, wz.y); ctx.lineTo(rx + 65, wz.y);
+      ctx.lineTo(rx + 15, wz.y + wz.h); ctx.lineTo(rx - 45, wz.y + wz.h);
+      ctx.closePath(); ctx.fill();
+    }
+    // 물속 흐르는 물결선 (~)
+    ctx.strokeStyle = 'rgba(224,242,254,0.45)';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (let row = 0; row < 4; row++) {
+      const wy = wz.y + 95 + row * 115;
+      for (let k = 0; k < 2; k++) {
+        const wx = wz.x + 110 + ((row * 210 + k * 360 + now * 28) % (wz.w - 220));
+        ctx.beginPath();
+        ctx.moveTo(wx, wy);
+        ctx.quadraticCurveTo(wx + 24, wy - 12, wx + 48, wy);
+        ctx.quadraticCurveTo(wx + 72, wy + 12, wx + 96, wy);
+        ctx.stroke();
+      }
+    }
+    // 보글보글 기포
+    for (const b of wz.bubbles) {
+      const bx = b.x + Math.sin(now * 2.5 + b.phase) * 6;
+      ctx.beginPath(); ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.38)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    // 물속을 헤엄치는 귀여운 파란 물고기들!
+    for (const f of wz.fish) {
+      ctx.save();
+      ctx.translate(f.x, f.y + Math.sin(now * 3 + f.phase) * 5);
+      if (f.vx < 0) ctx.scale(-1, 1);
+      const s = f.size;
+      // 꼬리 지느러미
+      const wag = Math.sin(now * 10 + f.phase) * 3;
+      ctx.fillStyle = f.color;
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.7, 0);
+      ctx.lineTo(-s * 1.45, -s * 0.55 + wag);
+      ctx.lineTo(-s * 1.45, s * 0.55 + wag);
+      ctx.closePath(); ctx.fill();
+      // 몸통
+      ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+      // 눈
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(s * 0.45, -s * 0.12, s * 0.18, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(s * 0.5, -s * 0.12, s * 0.09, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    // 경사로 위를 흐르는 얕은 물결 리본
+    const dx = wz.x2 - wz.x1, dy = wz.y2 - wz.y1;
+    const len = Math.hypot(dx, dy);
+    if (!len) { ctx.restore(); return; }
+    let unx = dy / len, uny = -dx / len;
+    if (uny > 0) { unx = -unx; uny = -uny; }
+    const steps = Math.max(10, Math.floor(len / 24));
+    ctx.beginPath();
+    ctx.moveTo(wz.x1, wz.y1);
+    ctx.lineTo(wz.x2, wz.y2);
+    for (let i = steps; i >= 0; i--) {
+      const t = i / steps;
+      const px = wz.x1 + dx * t, py = wz.y1 + dy * t;
+      const wave = Math.sin(t * 16 - now * 6.5) * 6;
+      const d = wz.depth + wave;
+      ctx.lineTo(px + unx * d, py + uny * d);
+    }
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(56,189,248,0.52)';
+    ctx.fill();
+    // 물결 하얀 포말선
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const px = wz.x1 + dx * t, py = wz.y1 + dy * t;
+      const wave = Math.sin(t * 16 - now * 6.5) * 6;
+      const d = wz.depth + wave;
+      if (i === 0) ctx.moveTo(px + unx * d, py + uny * d);
+      else ctx.lineTo(px + unx * d, py + uny * d);
+    }
+    ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 워터파크 깊은 풀 전경 물빛 오버레이 (구슬이 물속에 잠긴 느낌)
+function drawWaterZoneFront(wz, now) {
+  if (wz.kind !== 'pool') return;
+  ctx.save();
+  ctx.fillStyle = 'rgba(56,189,248,0.16)';
+  ctx.fillRect(wz.x, wz.y, wz.w, wz.h);
+  // 윗면 하얀 거품 물결선
+  ctx.beginPath();
+  for (let x = wz.x; x <= wz.x + wz.w; x += 20) {
+    const wy = wz.y + Math.sin(x * 0.025 + now * 3.2) * 9;
+    if (x === wz.x) ctx.moveTo(x, wy);
+    else ctx.lineTo(x, wy);
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 워터파크 튜브 (뒷면 반원 / 앞면 반원 분리 렌더링 → 구슬이 가운데 구멍으로 쏙 통과!)
+function drawSwimTubeHalf(tb, now, front) {
+  ctx.save();
+  const bob = Math.sin(now * 2.6 + tb.phase) * 2.5;
+  const sq = tb.squish > 0 ? 1 + tb.squish * 0.28 : 1;
+  ctx.translate(tb.x, tb.y + bob);
+  ctx.scale(sq, 2 - sq);
+  const midRx = (tb.rx + tb.holeR) * 0.5;
+  const tubeW = Math.max(18, tb.rx - tb.holeR);
+  const ry = tb.ry;
+  const startA = front ? 0 : Math.PI;
+  const endA = front ? Math.PI : Math.PI * 2;
+  // 통과 시 반짝이는 물빛 오라
+  if (!front && tb.glow > 0) {
+    ctx.beginPath();
+    ctx.ellipse(0, 0, tb.rx + 12, ry + 14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(125,211,252,${(tb.glow * 0.65).toFixed(2)})`;
+    ctx.fill();
+  }
+  // 튜브 본체 (외곽선 + 흰 바탕)
+  ctx.lineCap = 'butt';
+  ctx.beginPath(); ctx.ellipse(0, 0, midRx, ry, 0, startA, endA);
+  ctx.strokeStyle = '#991b1b';
+  ctx.lineWidth = tubeW + 6;
+  ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(0, 0, midRx, ry, 0, startA, endA);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = tubeW;
+  ctx.stroke();
+  // 빨간 줄무늬 4구역 (도안의 빨강/흰 튜브 그대로!)
+  const stripeArcs = front
+    ? [[0.18, 0.78], [2.36, 2.96]]
+    : [[Math.PI + 0.18, Math.PI + 0.78], [Math.PI + 2.36, Math.PI + 2.96]];
+  ctx.strokeStyle = '#ef4444';
+  ctx.lineWidth = tubeW;
+  for (const [a1, a2] of stripeArcs) {
+    ctx.beginPath(); ctx.ellipse(0, 0, midRx, ry, 0, a1, a2); ctx.stroke();
+  }
+  // 광택 하이라이트
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = Math.max(4, tubeW * 0.24);
+  ctx.beginPath();
+  ctx.ellipse(0, front ? -tubeW * 0.18 : -tubeW * 0.12, midRx, ry * 0.85, 0, startA + 0.25, endA - 0.25);
+  ctx.stroke();
+  // 앞면 립에 살짝 그림자
+  if (front) {
+    ctx.strokeStyle = 'rgba(153,27,27,0.25)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, tb.rx, ry + tubeW * 0.45, 0, 0.2, Math.PI - 0.2); ctx.stroke();
+  }
+  ctx.restore();
+}
+function drawSwimTubeBack(tb, now) { drawSwimTubeHalf(tb, now, false); }
+function drawSwimTubeFront(tb, now) { drawSwimTubeHalf(tb, now, true); }
+
+// 워터파크 노란 오리 (부딪히면 꽥꽥! + 찌그러졌다 펴짐)
+function drawRubberDuck(dk, now) {
+  ctx.save();
+  const bob = Math.sin(now * 3.1 + dk.phase) * 3;
+  const sq = dk.squish > 0 ? 1 + Math.sin(dk.squish * 16) * 0.18 : 1;
+  ctx.translate(dk.x, dk.y + bob);
+  if (dk.flip) ctx.scale(-1, 1);
+  ctx.scale(sq, 2 - sq);
+  const r = dk.r;
+  // 그림자
+  ctx.fillStyle = 'rgba(2,132,199,0.18)';
+  ctx.beginPath(); ctx.ellipse(0, r * 0.86, r * 0.92, r * 0.25, 0, 0, Math.PI * 2); ctx.fill();
+  // 몸통 (노란 고무오리)
+  const bg = ctx.createRadialGradient(-r * 0.2, -r * 0.1, r * 0.1, 0, r * 0.2, r * 1.05);
+  bg.addColorStop(0, '#fef08a');
+  bg.addColorStop(0.65, '#facc15');
+  bg.addColorStop(1, '#eab308');
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = '#a16207';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.08, r * 0.26, r * 0.86, r * 0.56, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  // 꼬리 쫑긋
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.72, r * 0.05);
+  ctx.quadraticCurveTo(-r * 1.12, -r * 0.24, -r * 0.86, r * 0.34);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // 머리
+  ctx.beginPath();
+  ctx.arc(r * 0.36, -r * 0.36, r * 0.5, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  // 주황 부리 (꽥꽥할 때 살짝 벌림!)
+  const open = dk.squish > 0 ? r * 0.12 : 0;
+  ctx.fillStyle = '#fb923c';
+  ctx.strokeStyle = '#c2410c';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(r * 0.76, -r * 0.42);
+  ctx.quadraticCurveTo(r * 1.24, -r * 0.36 - open, r * 0.78, -r * 0.24);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (open > 0) {
+    ctx.beginPath();
+    ctx.moveTo(r * 0.76, -r * 0.24);
+    ctx.quadraticCurveTo(r * 1.14, -r * 0.16 + open, r * 0.72, -r * 0.12);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // 날개
+  ctx.fillStyle = '#fde047';
+  ctx.strokeStyle = '#ca8a04';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.16, r * 0.26, r * 0.42, r * 0.24, -0.18, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+  // 눈 + 볼터치
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.arc(r * 0.48, -r * 0.44, r * 0.1, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(r * 0.45, -r * 0.47, r * 0.038, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(251,113,133,0.45)';
+  ctx.beginPath(); ctx.ellipse(r * 0.32, -r * 0.26, r * 0.11, r * 0.07, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+
+// 밀크밀크 귀여운 얼룩 젖소 (노란 뿔 + 분홍 주둥이 + 얼룩 무늬)
+function drawDairyCow(cw, now) {
+  ctx.save();
+  const wob = cw.wobble > 0 ? Math.sin(cw.wobble * 28) * 0.24 : Math.sin(now * 2 + cw.phase) * 0.03;
+  ctx.translate(cw.x, cw.y);
+  ctx.rotate(wob);
+  if (cw.flip) ctx.scale(-1, 1);
+  const r = cw.r;
+  // 그림자
+  ctx.fillStyle = 'rgba(15,23,42,0.12)';
+  ctx.beginPath(); ctx.ellipse(0, r * 0.88, r * 0.9, r * 0.22, 0, 0, Math.PI * 2); ctx.fill();
+  // 꼬리
+  ctx.strokeStyle = '#334155'; ctx.lineWidth = Math.max(2, r * 0.09); ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.72, -r * 0.05);
+  ctx.quadraticCurveTo(r * 1.15, r * 0.08, r * 0.98, r * 0.42);
+  ctx.stroke();
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.ellipse(r * 0.98, r * 0.44, r * 0.12, r * 0.16, 0.3, 0, Math.PI * 2); ctx.fill();
+  // 다리 4개
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = Math.max(2, r * 0.08);
+  for (const lx of [-r * 0.52, -r * 0.2, r * 0.22, r * 0.52]) {
+    ctx.beginPath(); ctx.roundRect(lx - r * 0.11, r * 0.36, r * 0.22, r * 0.48, 4); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(lx - r * 0.1, r * 0.72, r * 0.2, r * 0.12);
+    ctx.fillStyle = '#ffffff';
+  }
+  // 몸통 (하얀 젖소 + 까만 얼룩)
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = Math.max(2.2, r * 0.085);
+  ctx.beginPath(); ctx.ellipse(r * 0.08, r * 0.12, r * 0.82, r * 0.56, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // 얼룩 무늬
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.ellipse(r * 0.24, -r * 0.08, r * 0.28, r * 0.2, 0.3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-r * 0.12, r * 0.26, r * 0.22, r * 0.16, -0.2, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(r * 0.58, r * 0.2, r * 0.18, r * 0.15, 0.1, 0, Math.PI * 2); ctx.fill();
+  // 노란 뿔 2개 (도안 디테일!)
+  ctx.fillStyle = '#facc15'; ctx.strokeStyle = '#a16207'; ctx.lineWidth = Math.max(1.8, r * 0.07);
+  for (const s of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(-r * 0.52 + s * r * 0.18, -r * 0.52);
+    ctx.quadraticCurveTo(-r * 0.52 + s * r * 0.32, -r * 0.96, -r * 0.52 + s * r * 0.12, -r * 0.88);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+  // 귀
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.92, -r * 0.42, r * 0.2, r * 0.1, -0.3, 0, Math.PI * 2);
+  ctx.ellipse(-r * 0.16, -r * 0.42, r * 0.2, r * 0.1, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  // 얼굴
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = Math.max(2.2, r * 0.085);
+  ctx.beginPath(); ctx.ellipse(-r * 0.54, -r * 0.24, r * 0.42, r * 0.38, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  // 얼굴 위 작은 얼룩
+  ctx.fillStyle = '#1e293b';
+  ctx.beginPath(); ctx.ellipse(-r * 0.72, -r * 0.44, r * 0.16, r * 0.13, -0.3, 0, Math.PI * 2); ctx.fill();
+  // 눈
+  ctx.fillStyle = '#0f172a';
+  ctx.beginPath();
+  ctx.arc(-r * 0.68, -r * 0.32, r * 0.075, 0, Math.PI * 2);
+  ctx.arc(-r * 0.4, -r * 0.32, r * 0.075, 0, Math.PI * 2);
+  ctx.fill();
+  // 분홍 주둥이 (도안 디테일!)
+  ctx.fillStyle = '#f9a8d4'; ctx.strokeStyle = '#be185d'; ctx.lineWidth = Math.max(1.6, r * 0.06);
+  ctx.beginPath(); ctx.ellipse(-r * 0.54, -r * 0.04, r * 0.32, r * 0.2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#9d174d';
+  ctx.beginPath();
+  ctx.arc(-r * 0.64, -r * 0.04, r * 0.045, 0, Math.PI * 2);
+  ctx.arc(-r * 0.44, -r * 0.04, r * 0.045, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+// 밀크밀크 깨부술 수 있는 서울우유 블록 (초록 지붕 + 브라운/크림 팩 + "서울우유" 라벨 + 금감 효과)
+function drawSeoulMilkBlock(mc) {
+  ctx.save();
+  const shX = mc.shake > 0 ? (Math.random() - 0.5) * 9 : 0;
+  const shY = mc.shake > 0 ? (Math.random() - 0.5) * 5 : 0;
+  ctx.translate(mc.x + shX, mc.y + shY);
+  const w = mc.w, h = mc.h;
+  const roofH = Math.round(h * 0.28);
+  const sealH = Math.round(h * 0.09);
+
+  // 그림자
+  ctx.fillStyle = 'rgba(15,23,42,0.14)';
+  ctx.beginPath(); ctx.roundRect(5, 7, w, h, 8); ctx.fill();
+
+  // 본체 (따뜻한 브라운/초코 우유팩 — 도안 색감 반영!)
+  const bodyG = ctx.createLinearGradient(0, roofH, w, h);
+  bodyG.addColorStop(0, '#b9723c');
+  bodyG.addColorStop(1, '#8c4c22');
+  ctx.fillStyle = bodyG;
+  ctx.strokeStyle = '#4a2810';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(0, roofH, w, h - roofH, [0, 0, 8, 8]);
+  ctx.fill(); ctx.stroke();
+
+  // 크림색 중앙 띠 (서울우유 글씨가 또렷하게 읽히도록)
+  ctx.fillStyle = '#fffaf0';
+  ctx.fillRect(4, roofH + (h - roofH) * 0.2, w - 8, (h - roofH) * 0.44);
+  ctx.fillStyle = '#1e7e34';
+  ctx.fillRect(4, roofH + (h - roofH) * 0.2, w - 8, 4);
+  ctx.fillRect(4, roofH + (h - roofH) * 0.64 - 4, w - 8, 4);
+
+  // 초록색 삼각 지붕 (서울우유 시그니처 초록!)
+  ctx.fillStyle = '#228b3b';
+  ctx.strokeStyle = '#14532d';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, roofH);
+  ctx.lineTo(w * 0.14, sealH);
+  ctx.lineTo(w * 0.86, sealH);
+  ctx.lineTo(w, roofH);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // 지붕 하이라이트
+  ctx.fillStyle = 'rgba(134,239,172,0.38)';
+  ctx.beginPath();
+  ctx.moveTo(w * 0.16, sealH + 3); ctx.lineTo(w * 0.52, sealH + 3);
+  ctx.lineTo(w * 0.44, roofH - 3); ctx.lineTo(w * 0.08, roofH - 3);
+  ctx.closePath(); ctx.fill();
+
+  // 맨 위 하얀 밀봉 탭
+  ctx.fillStyle = '#ffffff';
+  ctx.strokeStyle = '#475569';
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.roundRect(w * 0.14, 0, w * 0.72, sealH + 2, 3);
+  ctx.fill(); ctx.stroke();
+
+  // "서울우유" 라벨
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#166534';
+  ctx.font = `900 ${Math.max(13, Math.round(w * 0.205))}px "Pretendard Variable", Pretendard, sans-serif`;
+  ctx.fillText('서울우유', w / 2, roofH + (h - roofH) * 0.43);
+
+  // 금 간 효과 (hp가 줄었을 때!)
+  if (mc.hp < mc.maxHp) {
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.22, roofH + 6);
+    ctx.lineTo(w * 0.46, roofH + 28);
+    ctx.lineTo(w * 0.36, roofH + 48);
+    ctx.lineTo(w * 0.68, h - 10);
+    ctx.moveTo(w * 0.46, roofH + 28);
+    ctx.lineTo(w * 0.76, roofH + 36);
+    ctx.stroke();
+    ctx.strokeStyle = '#3b1f0d';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 밀크밀크 우유 아이콘 + 6초마다 흘러내리는 삼각 우유 줄기!
+function drawMilkDispenser(md, now) {
+  ctx.save();
+  const sx = md.x + md.dir * 20, sy = md.y + 18;
+  // 1) 흘러내리는 우유 삼각 폭포 (6초마다 2.6초간 분출!)
+  if (md.pouring) {
+    const ax0 = md.dir * 0.28, ay0 = 1;
+    const al = Math.hypot(ax0, ay0);
+    const ax = ax0 / al, ay = ay0 / al;
+    const px = -ay, py = ax;
+    const ex = sx + ax * md.streamLen, ey = sy + ay * md.streamLen;
+    const w0 = 15, w1 = md.streamSpread;
+    const grad = ctx.createLinearGradient(sx, sy, ex, ey);
+    grad.addColorStop(0, 'rgba(255,255,255,0.96)');
+    grad.addColorStop(0.7, 'rgba(240,249,255,0.88)');
+    grad.addColorStop(1, 'rgba(224,242,254,0.32)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(sx - px * w0, sy - py * w0);
+    ctx.lineTo(sx + px * w0, sy + py * w0);
+    ctx.lineTo(ex + px * w1, ey + py * w1);
+    // 바닥 물결 거품
+    for (let i = 6; i >= 0; i--) {
+      const f = i / 6;
+      const fx = (ex - px * w1) + (px * w1 * 2) * f;
+      const fy = (ey - py * w1) + (py * w1 * 2) * f;
+      const bub = Math.sin(f * 14 + now * 12) * 8;
+      ctx.lineTo(fx + ax * bub, fy + ay * bub);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(125,211,252,0.82)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    // 흐르는 우유 줄기 애니메이션
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.setLineDash([18, 16]);
+    ctx.lineDashOffset = -now * 160;
+    for (const f of [-0.45, 0, 0.45]) {
+      ctx.beginPath();
+      ctx.moveTo(sx + px * w0 * f, sy + py * w0 * f);
+      ctx.lineTo(ex + px * w1 * f * 0.85, ey + py * w1 * f * 0.85);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.lineDashOffset = 0;
+  }
+
+  // 2) 6초 타이머 링 + 기울어진 우유 아이콘
+  ctx.translate(md.x, md.y);
+  // 원형 6초 카운트다운 링
+  ctx.beginPath(); ctx.arc(0, 0, 36, 0, Math.PI * 2);
+  ctx.fillStyle = md.pouring ? 'rgba(224,242,254,0.92)' : 'rgba(255,255,255,0.75)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(148,163,184,0.35)';
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(0, 0, 36, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * md.cooldownFrac);
+  ctx.strokeStyle = md.pouring ? '#0ea5e9' : '#60a5fa';
+  ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.stroke();
+
+  // 기울어진 작은 우유팩 아이콘 (분출할 때 더 기울어지며 흔들림!)
+  ctx.save();
+  const tilt = md.pouring ? md.dir * (0.62 + Math.sin(now * 18) * 0.08) : md.dir * 0.22;
+  ctx.rotate(tilt);
+  // 팩 본체
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#1d4ed8'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.roundRect(-14, -12, 28, 30, 4); ctx.fill(); ctx.stroke();
+  // 파란 지붕
+  ctx.fillStyle = '#3b82f6';
+  ctx.beginPath(); ctx.moveTo(-14, -12); ctx.lineTo(-9, -22); ctx.lineTo(9, -22); ctx.lineTo(14, -12); ctx.closePath();
+  ctx.fill(); ctx.stroke();
+  // "우유" 글씨
+  ctx.fillStyle = '#1e40af';
+  ctx.font = '900 11px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('우유', 0, 4);
+  ctx.restore();
+
+  // 6초 주기 안내 뱃지
+  const rem = md.pouring ? '우유!' : Math.ceil(md.period - (md.timer % md.period)) + '초';
+  ctx.font = '800 12px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = md.pouring ? '#0284c7' : '#334155';
+  ctx.fillText(rem, 0, -45);
+  ctx.restore();
+}
+
+// 전경 레이어: 구슬 위에 그려지는 튜브 앞쪽 테두리 · 깊은 풀 수면 오버레이 · 팝업 텍스트
+function drawMapForeground() {
+  const now = performance.now() / 1000;
+  for (const wz of waterZones) drawWaterZoneFront(wz, now);
+  for (const tb of swimTubes) drawSwimTubeFront(tb, now);
+  if (floatingTexts.length) {
+    ctx.save();
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const ft of floatingTexts) {
+      ctx.globalAlpha = Math.min(1, ft.life * 1.4);
+      ctx.font = '900 22px "Pretendard Variable", Pretendard, sans-serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(15,23,42,0.82)';
+      ctx.strokeText(ft.text, ft.x, ft.y);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+    }
+    ctx.restore();
+  }
+}
+
 function drawParticles() {
   for (const p of particles) {
     ctx.save();
@@ -3630,6 +5235,43 @@ function drawRunners() {
   for (const r of runners) {
     if (r.finished) continue;
     const dr = Math.max(r.r, minR);
+    const isGhost = r.ghostT > 0;
+    const isMilk = r.milkBoostT > 0;
+
+    // 유령 통과 모드 잔상 & 반투명 후광
+    if (isGhost) {
+      for (let i = 0; i < r.ghostTrail.length; i++) {
+        const pt = r.ghostTrail[i];
+        const f = (i + 1) / (r.ghostTrail.length + 1);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, dr * (0.55 + f * 0.4), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(196,181,253,${(f * 0.32).toFixed(2)})`;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 9, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(233,213,255,0.34)';
+      ctx.fill();
+    }
+    // 우유 +10% 가속 오라
+    if (isMilk) {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 7, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 11, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(56,189,248,0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+
+    ctx.save();
+    if (isGhost) {
+      const flick = r.ghostT < 0.65 ? (0.38 + 0.32 * Math.abs(Math.sin(performance.now() / 55))) : 0.58;
+      ctx.globalAlpha = flick;
+    }
 
     if (theme === 'marble') {
       // 유리 구슬 스타일
@@ -3695,8 +5337,32 @@ function drawRunners() {
       }
     }
 
-    // 상태 표시: 달팽이 감속 / 얼음 경직 / 자석
-    if (r.slowT > 0 || r.stunT > 0 || r.magT > 0) {
+    ctx.restore();
+
+    // 유령 모드 남은 시간 카운트다운 링
+    if (isGhost) {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, r.ghostT / 3.0));
+      ctx.strokeStyle = '#e9d5ff';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+    }
+
+    // 상태 표시: 유령 통과 / 우유 가속 / 달팽이 감속 / 얼음 경직 / 자석
+    if (isGhost) {
+      ctx.font = `800 ${Math.max(15, dr * 0.72)}px "Pretendard Variable", Pretendard, sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f5f3ff';
+      ctx.strokeStyle = 'rgba(46,16,101,0.85)';
+      ctx.lineWidth = 3.5;
+      const gtxt = `👻 ${r.ghostT.toFixed(1)}s`;
+      ctx.strokeText(gtxt, r.x, r.y - dr - 18);
+      ctx.fillText(gtxt, r.x, r.y - dr - 18);
+    } else if (isMilk) {
+      ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText('🥛', r.x, r.y - dr - 16);
+    } else if (r.slowT > 0 || r.stunT > 0 || r.magT > 0) {
       ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
       ctx.textBaseline = 'middle';
       ctx.fillText(r.stunT > 0 ? '❄️' : r.magT > 0 ? '🧲' : '🐌', r.x, r.y - dr - 16);
