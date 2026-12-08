@@ -1027,6 +1027,56 @@ function playCartonBreak(broken) {
     beep(310, 0.07, 'square', 0.08);
   }
 }
+// 바다맵 아귀 앙! 물기 소리
+function playChomp() {
+  if (!_sfxGate('chomp', 140)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(220, t);
+    o.frequency.exponentialRampToValueAtTime(75, t + 0.14);
+    g.gain.setValueAtTime(0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.17);
+  } catch (e) {}
+}
+// 바다맵 아귀 위로 놓기 / 아래로 내려놓기 소리
+function playAnglerToss(dir) {
+  if (!_sfxGate('toss', 120)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(dir === 'up' ? 300 : 660, t);
+    o.frequency.exponentialRampToValueAtTime(dir === 'up' ? 880 : 210, t + 0.22);
+    g.gain.setValueAtTime(0.16, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.25);
+  } catch (e) {}
+}
+// 바다맵 해파리 전기충격 찌릿! 소리
+function playZap() {
+  if (!_sfxGate('zap', 150)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    [0, 0.05, 0.1, 0.15].forEach((dt, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'square';
+      o.frequency.setValueAtTime([1280, 740, 1620, 880][i], t + dt);
+      o.frequency.exponentialRampToValueAtTime([620, 1480, 700, 420][i], t + dt + 0.048);
+      g.gain.setValueAtTime(0.11, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.05);
+      o.connect(g); _connectOut(g);
+      o.start(t + dt); o.stop(t + dt + 0.055);
+    });
+  } catch (e) {}
+}
 function updateSoundButton() { $('soundBtn').textContent = soundOn ? '소리 켬' : '소리 끔'; }
 $('soundBtn').onclick = () => { soundOn = !soundOn; saveState({ soundOn }); updateSoundButton(); };
 
@@ -1247,6 +1297,12 @@ class Runner {
     this.waterJumpCd = 0;   // 물 점프(첨벙) 쿨타임
     this.inWater = false;   // 물 구간 안에 있는지 (진입 시 첨벙 감지)
     this.tubePassT = 0;     // 튜브 가운데 통과 이펙트 타이머
+    this.shockT = 0;        // 해파리 전기충격 경직 남은 시간
+    this.shockCd = 0;       // 전기충격 재피격 면역 시간
+    this.shockKickX = 0;    // 전기충격 해제 시 튕겨나갈 힘
+    this.shockKickY = 0;
+    this.anglerCd = 0;      // 아귀 물기 재피격 면역 시간
+    this.bittenBy = null;   // 현재 아귀 입에 물려 있는지
   }
 }
 class Wall {
@@ -1471,10 +1527,91 @@ class MilkDispenser {
   }
 }
 
+// 바다맵 산호 장애물 (벽에서 가지를 뻗어 나오는 다중 가지 산호 — 구슬이 끼지 않도록 바깥·아래로 경사)
+class Coral {
+  constructor(x, y, side = 1, scale = 1, color = '#fb7185') {
+    this.x = x; this.y = y; this.side = side; this.scale = scale; this.color = color;
+    const s = scale, d = side;
+    // 물리 충돌 가지 선분들 (모두 벽 바깥·아래 방향으로 경사져 끼임 방지)
+    this.segs = [
+      { x1: x, y1: y - 14 * s, x2: x + d * 155 * s, y2: y + 48 * s, t: 22 * s },
+      { x1: x + d * 55 * s, y1: y + 10 * s, x2: x + d * 135 * s, y2: y + 105 * s, t: 18 * s },
+      { x1: x + d * 24 * s, y1: y + 20 * s, x2: x + d * 78 * s, y2: y + 128 * s, t: 16 * s },
+    ];
+    // 장식용 짧은 끝가지 (부드러운 둥근 끝)
+    this.twigs = [
+      { x1: x + d * 95 * s, y1: y + 25 * s, x2: x + d * 172 * s, y2: y + 14 * s, t: 14 * s },
+      { x1: x + d * 112 * s, y1: y + 72 * s, x2: x + d * 168 * s, y2: y + 86 * s, t: 13 * s },
+      { x1: x + d * 52 * s, y1: y + 76 * s, x2: x + d * 102 * s, y2: y + 138 * s, t: 12 * s },
+    ];
+  }
+}
+// 바다맵 미역 경사로 (물결치며 흐르는 해초 리본)
+class SeaweedRamp {
+  constructor(x1, y1, x2, y2, thick = 16, amp = 12, waves = 3.0) {
+    this.x1 = x1; this.y1 = y1; this.x2 = x2; this.y2 = y2;
+    this.t = thick; this.amp = amp; this.waves = waves;
+    this.phase = Math.random() * Math.PI * 2;
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    this.pts = [];
+    const N = 12;
+    for (let i = 0; i <= N; i++) {
+      const f = i / N;
+      const env = Math.sin(f * Math.PI);
+      const off = Math.sin(f * Math.PI * 2 * waves) * amp * env;
+      this.pts.push({ x: x1 + dx * f + nx * off, y: y1 + dy * f + ny * off });
+    }
+    this.segs = [];
+    for (let i = 0; i < N; i += 2) {
+      this.segs.push({ x1: this.pts[i].x, y1: this.pts[i].y, x2: this.pts[i + 2].x, y2: this.pts[i + 2].y });
+    }
+  }
+}
+// 바다맵 졸고 있는 초롱아귀: 가끔 공을 물어서 위로 놓거나 아래로 가져다 놓는다!
+class AnglerFish {
+  constructor(x, y, r = 126, side = 1) {
+    this.x = x; this.y = y; this.r = r; this.side = side;
+    this.state = 'sleep';   // 'sleep' | 'bite' | 'cooldown'
+    this.cd = 0;
+    this.biteT = 0;
+    this.biteDir = 'up';    // 'up'(위로 놓기) | 'down'(아래로 가져다 놓기)
+    this.victim = null;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+  mouthPos() {
+    return { x: this.x + this.side * this.r * 0.72, y: this.y + this.r * 0.16 };
+  }
+}
+// 바다맵 전기 해파리: 몸통이나 긴 촉수에 닿으면 전기충격(⚡)!
+class JellyFish {
+  constructor(x, y, r = 60, tentLen = 265) {
+    this.x = x; this.y = y; this.r = r; this.tentLen = tentLen;
+    this.zapT = 0;
+    this.phase = Math.random() * Math.PI * 2;
+    this.offsets = [-0.62, -0.31, 0, 0.31, 0.62];
+  }
+  tentaclePts(idx, now) {
+    const ox = this.x + this.offsets[idx] * this.r;
+    const oy = this.y + this.r * 0.42;
+    const pts = [];
+    const steps = 7;
+    const len = this.tentLen * (idx === 2 ? 1.08 : (idx === 0 || idx === 4) ? 0.86 : 0.98);
+    for (let s = 0; s <= steps; s++) {
+      const f = s / steps;
+      const sway = Math.sin(now * 2.8 + this.phase + idx * 1.15 - f * 4.2) * (10 + f * 24);
+      pts.push({ x: ox + sway, y: oy + f * len });
+    }
+    return pts;
+  }
+}
+
 let walls = [], pegs = [], spinners = [], letters = [], enemies = [], runners = [], items = [], holes = [], pads = [], traps = [];
 let fans = [], bananas = [], slimes = [];
 let solidBlocks = [], ghostOrbs = [], waterZones = [], swimTubes = [], rubberDucks = [];
 let dairyCows = [], milkCartons = [], milkDispensers = [], floatingTexts = [];
+let corals = [], seaweeds = [], anglerFish = [], jellyFish = [];
+let oceanZones = [], oceanFish = [], oceanBubbles = [];
 let gateWalls = [], gateOpen = false;
 let finishY = 5000;
 let particles = [];   // 월드 좌표 파티클 (블록 깨질 때)
@@ -2095,6 +2232,42 @@ function secMilkFinale(y) {
   return y + 1375;
 }
 
+// ── 4) (학생) 바다맵: 배경 전체가 물 · 산호 · 미역 · 졸고 있는 초롱아귀(물어서 위/아래) · 전기 해파리! ──
+function secOceanReef(y) {
+  // 도안 왼쪽 패널: 산호 + 물결치는 미역 리프 구간
+  corals.push(new Coral(L, y + 170, 1, 1.05, '#fb7185'));
+  corals.push(new Coral(R, y + 340, -1, 0.76, '#fb923c'));
+  seaweeds.push(new SeaweedRamp(L, y + 520, 485, y + 725, 17, 13, 3.2));
+  corals.push(new Coral(R, y + 770, -1, 0.96, '#c084fc'));
+  seaweeds.push(new SeaweedRamp(R, y + 1005, 355, y + 1245, 17, 14, 3.2));
+  corals.push(new Coral(L, y + 1385, 1, 1.05, '#f472b6'));
+  return y + 1595;
+}
+
+function secOceanDeep(y) {
+  // 도안 오른쪽 패널: 거대 초롱아귀(Z z 졸다 물어서 위/아래로!) + 미역 + 거대 전기 해파리!
+  anglerFish.push(new AnglerFish(L + 102, y + 295, 128, 1));
+  seaweeds.push(new SeaweedRamp(R, y + 85, 610, y + 325, 16, 12, 2.8));
+  seaweeds.push(new SeaweedRamp(L, y + 530, 475, y + 705, 16, 12, 2.8));
+  jellyFish.push(new JellyFish(660, y + 790, 64, 275));
+  corals.push(new Coral(L, y + 1065, 1, 0.85, '#38bdf8'));
+  return y + 1275;
+}
+
+function secOceanAbyss(y) {
+  // 심해 2차 구간: 오른쪽 거대 초롱아귀 + 미역 + 쌍둥이 전기 해파리 결승 돌파!
+  anglerFish.push(new AnglerFish(R - 102, y + 275, 122, -1));
+  seaweeds.push(new SeaweedRamp(L, y + 90, 340, y + 315, 16, 12, 2.8));
+  seaweeds.push(new SeaweedRamp(R, y + 515, 425, y + 690, 16, 12, 2.8));
+  jellyFish.push(new JellyFish(240, y + 780, 58, 250));
+  corals.push(new Coral(R, y + 975, -1, 0.94, '#fb7185'));
+  // 마지막 중앙 전기 해파리 관문
+  seaweeds.push(new SeaweedRamp(L, y + 1140, 275, y + 1290, 16, 10, 2.2));
+  seaweeds.push(new SeaweedRamp(R, y + 1140, 625, y + 1290, 16, 10, 2.2));
+  jellyFish.push(new JellyFish(450, y + 1285, 56, 225));
+  return y + 1630;
+}
+
 // ==========================================================
 //  맵 목록
 // ==========================================================
@@ -2122,6 +2295,10 @@ const MAPS = [
     secs: ['st_milk1', 'st_milk2', 'st_milk3', 'st_milk4', 'st_milk5'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#c4ecff', bottom: '#f7fcff', deco: ['🥛','🌿','☁️','✨','🌼'], cloud: true } },
+  { id: 'st_ocean', name: '(학생) 바다맵', emoji: '🐠',
+    secs: ['st_ocean1', 'st_ocean2', 'st_ocean3'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true, ocean: true,
+    bg: { top: '#38bdf8', bottom: '#082f49', deco: ['🫧','🐚','⭐'] } },
   { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
     bg: { top: '#9fdcaa', bottom: '#e8f8d8', deco: ['🌲','🌳','🍄','🌼','🐿️'], cloud: true } },
   { id: 'windmill', name: '바람개비 왕국', emoji: '🌀', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
@@ -2194,6 +2371,9 @@ function runSection(key, y, schoolName) {
     case 'st_milk3': return secMilkPasture(y);
     case 'st_milk4': return secMilkFactory(y);
     case 'st_milk5': return secMilkFinale(y);
+    case 'st_ocean1': return secOceanReef(y);
+    case 'st_ocean2': return secOceanDeep(y);
+    case 'st_ocean3': return secOceanAbyss(y);
     default: return secPegs(y, 3);
   }
 }
@@ -2238,6 +2418,24 @@ function spotClear(x, y, rad) {
   for (const wz of waterZones) {
     if (wz.kind === 'pool' && x > wz.x - rad && x < wz.x + wz.w + rad && y > wz.y - rad && y < wz.y + wz.h + rad) return false;
   }
+  for (const cr of corals) {
+    for (const seg of cr.segs) {
+      const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1, l2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, l2 ? ((x - seg.x1) * dx + (y - seg.y1) * dy) / l2 : 0));
+      if (Math.hypot(x - (seg.x1 + dx * t), y - (seg.y1 + dy * t)) < rad + seg.t * 0.7) return false;
+    }
+  }
+  for (const sw of seaweeds) {
+    for (const seg of sw.segs) {
+      const dx = seg.x2 - seg.x1, dy = seg.y2 - seg.y1, l2 = dx * dx + dy * dy;
+      const t = Math.max(0, Math.min(1, l2 ? ((x - seg.x1) * dx + (y - seg.y1) * dy) / l2 : 0));
+      if (Math.hypot(x - (seg.x1 + dx * t), y - (seg.y1 + dy * t)) < rad + sw.t) return false;
+    }
+  }
+  for (const af of anglerFish) if (Math.hypot(x - af.x, y - af.y) < rad + af.r + 50) return false;
+  for (const jf of jellyFish) {
+    if (Math.abs(x - jf.x) < jf.r + rad + 26 && y > jf.y - jf.r - rad && y < jf.y + jf.tentLen + rad) return false;
+  }
   return true;
 }
 
@@ -2266,6 +2464,9 @@ function probeFlow(fy) {
       for (const b of solidBlocks) collideSolidBlock(r, b);
       for (const dk of rubberDucks) collideCircle(r, dk.x, dk.y, dk.r, false);
       for (const cw of dairyCows) collideCircle(r, cw.x, cw.y, cw.r, false);
+      for (const cr of corals) for (const seg of cr.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, seg.t);
+      for (const sw of seaweeds) for (const seg of sw.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, sw.t);
+      for (const af of anglerFish) collideCircle(r, af.x, af.y, af.r * 0.88, false);
       for (const s of spinners) for (const seg of s.segments())
         collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t);
       // 글자 블록은 실제 경기에서 깨져서 뚫리므로 프로브는 통과시킨다
@@ -2371,6 +2572,8 @@ function buildMap(mapDef, previewOnly) {
   fans = []; bananas = []; slimes = [];
   solidBlocks = []; ghostOrbs = []; waterZones = []; swimTubes = []; rubberDucks = [];
   dairyCows = []; milkCartons = []; milkDispensers = []; floatingTexts = [];
+  corals = []; seaweeds = []; anglerFish = []; jellyFish = [];
+  oceanZones = []; oceanFish = []; oceanBubbles = [];
   // 🍄 커지기 규칙 — 버섯숲·분열 연구소 맵은 최대 46 (워터파크는 튜브 구멍 통과를 위해 24로 제한)
   growMax = mapDef.growMaxCap || ((mapDef.mushroom || mapDef.cloneLab) ? 46 : 34);
   growFactor = (mapDef.mushroom || mapDef.cloneLab) ? 1.22 : 1.35;
@@ -2413,6 +2616,7 @@ function buildMap(mapDef, previewOnly) {
       const ss = d.secs === 'shuffle' ? shuffleSecs() : d.secs;
       ss.forEach(k => { y = runSection(k, y, schoolName); });
       bgZones.push({ y0: z0, y1: y, bg: d.bg || DEFAULT_BG });
+      if (d.ocean) oceanZones.push({ y0: z0, y1: y });
     });
   } else {
     let secs = mapDef.secs;
@@ -2674,6 +2878,39 @@ function buildMap(mapDef, previewOnly) {
     }
   }
 
+  // 바다맵 전체 수중 배경 영역 + 헤엄치는 작은 물고기 & 보글보글 기포 준비
+  if (mapDef.ocean && !mapDef.chain) {
+    oceanZones.push({ y0: -500, y1: finishY + 400 });
+  }
+  if (oceanZones.length) {
+    const fishPalette = ['#fde047', '#fb923c', '#f472b6', '#a5f3fc', '#60a5fa', '#34d399'];
+    for (const oz of oceanZones) {
+      const span = Math.max(800, oz.y1 - oz.y0);
+      const nFish = Math.max(8, Math.floor(span / 320));
+      for (let i = 0; i < nFish; i++) {
+        oceanFish.push({
+          x: L + 60 + Math.random() * (R - L - 120),
+          y: Math.max(260, oz.y0 + 120) + Math.random() * Math.max(400, span - 240),
+          vx: (45 + Math.random() * 65) * (i % 2 ? -1 : 1),
+          size: 13 + Math.random() * 9,
+          color: fishPalette[i % fishPalette.length],
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+      const nBub = Math.max(24, Math.floor(span / 130));
+      for (let i = 0; i < nBub; i++) {
+        oceanBubbles.push({
+          x: L + 30 + Math.random() * (R - L - 60),
+          y: Math.max(0, oz.y0) + Math.random() * span,
+          y0: Math.max(-200, oz.y0), y1: oz.y1,
+          r: 3 + Math.random() * 6.5,
+          vy: 38 + Math.random() * 52,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+    }
+  }
+
   // 신답 꿈길 맵: 새싹이·곰돌이를 코스 양옆을 따라 번갈아 세워둔다 (배경 캐릭터)
   sdActive = !!mapDef.sdChars;
   mascots = [];
@@ -2691,10 +2928,10 @@ function buildMap(mapDef, previewOnly) {
   }
 
   // 배경 + 장식 준비 (이어달리기는 구간별 배경의 장식을 쓴다)
-  // 신답 꿈길 맵은 이모지 장식 대신 마스코트가 길가를 채우므로 장식을 깔지 않는다
+  // 신답 꿈길·바다맵은 전용 수중/마스코트 배경을 쓰므로 기본 이모지 장식을 생략한다
   currentBg = mapDef.bg || DEFAULT_BG;
   decorations = [];
-  if (!mapDef.sdChars)
+  if (!mapDef.sdChars && !mapDef.ocean)
   for (let dy = 250; dy < fy - 300; dy += 200 + Math.random() * 150) {
     const side = Math.random() < 0.5;
     const zone = bgZones.find(z => dy >= z.y0 && dy < z.y1);
@@ -2731,6 +2968,7 @@ function makeChainDef() {
     noHoles: defs.every(d => d.noHoles),
     noPads: defs.every(d => d.noPads),
     lightItems: defs.every(d => d.lightItems),
+    ocean: defs.some(d => d.ocean),
     growMaxCap: defs.some(d => d.growMaxCap) ? Math.min(...defs.filter(d => d.growMaxCap).map(d => d.growMaxCap)) : 0
   };
 }
@@ -2896,6 +3134,34 @@ function renderMinimap() {
   for (const md of milkDispensers) {
     mx.fillStyle = '#38bdf8';
     mx.beginPath(); mx.arc(md.x, md.y, 44, 0, Math.PI * 2); mx.fill();
+  }
+  // 미니맵 바다맵 오브젝트 (산호 · 미역 · 초롱아귀 · 전기 해파리)
+  for (const cr of corals) {
+    mx.strokeStyle = cr.color; mx.lineCap = 'round';
+    for (const seg of cr.segs) {
+      mx.lineWidth = Math.max(26, seg.t * 1.4);
+      mx.beginPath(); mx.moveTo(seg.x1, seg.y1); mx.lineTo(seg.x2, seg.y2); mx.stroke();
+    }
+  }
+  for (const sw of seaweeds) {
+    mx.strokeStyle = '#22c55e'; mx.lineWidth = 34; mx.lineCap = 'round';
+    mx.beginPath();
+    sw.pts.forEach((pt, idx) => idx === 0 ? mx.moveTo(pt.x, pt.y) : mx.lineTo(pt.x, pt.y));
+    mx.stroke();
+  }
+  for (const af of anglerFish) {
+    mx.fillStyle = '#334155';
+    mx.beginPath(); mx.arc(af.x, af.y, af.r, 0, Math.PI * 2); mx.fill();
+    mx.fillStyle = '#fde047';
+    mx.beginPath(); mx.arc(af.x + af.side * af.r * 1.05, af.y - af.r * 0.55, 28, 0, Math.PI * 2); mx.fill();
+  }
+  for (const jf of jellyFish) {
+    mx.fillStyle = '#f472b6';
+    mx.beginPath(); mx.arc(jf.x, jf.y, jf.r, Math.PI, Math.PI * 2); mx.fill();
+    mx.strokeStyle = '#fde047'; mx.lineWidth = 14;
+    for (const off of [-0.45, 0, 0.45]) {
+      mx.beginPath(); mx.moveTo(jf.x + off * jf.r, jf.y); mx.lineTo(jf.x + off * jf.r, jf.y + jf.tentLen); mx.stroke();
+    }
   }
   mx.strokeStyle = th.bumper;
   for (const tw of traps) {
@@ -3260,6 +3526,61 @@ function stepPhysics(dt) {
   });
   for (const ft of floatingTexts) { ft.y += ft.vy * dt; ft.life -= dt; }
   if (floatingTexts.length) floatingTexts = floatingTexts.filter(ft => ft.life > 0);
+  // 바다맵 물고기 · 기포 · 초롱아귀 · 전기 해파리 상태 갱신
+  for (const f of oceanFish) {
+    f.x += f.vx * dt;
+    if (f.x < L + 50) { f.x = L + 50; f.vx = Math.abs(f.vx); }
+    if (f.x > R - 50) { f.x = R - 50; f.vx = -Math.abs(f.vx); }
+  }
+  for (const b of oceanBubbles) {
+    b.y -= b.vy * dt;
+    if (b.y < b.y0) { b.y = b.y1; b.x = L + 30 + Math.random() * (R - L - 60); }
+  }
+  for (const jf of jellyFish) {
+    if (jf.zapT > 0) jf.zapT = Math.max(0, jf.zapT - dt);
+  }
+  for (const af of anglerFish) {
+    if (af.state === 'cooldown') {
+      af.cd -= dt;
+      if (af.cd <= 0) { af.cd = 0; af.state = 'sleep'; }
+    } else if (af.state === 'bite') {
+      af.biteT -= dt;
+      const v = af.victim;
+      if (v && !v.finished && !v.swallowed) {
+        const mp = af.mouthPos();
+        // 입에 문 채로 위 또는 아래로 쓱 움직인다
+        const prog = 1 - Math.max(0, af.biteT / 0.55);
+        const shiftY = af.biteDir === 'up' ? -prog * (af.r * 0.65) : prog * (af.r * 0.72);
+        v.x = mp.x + af.side * 12;
+        v.y = mp.y + shiftY;
+        v.vx = 0; v.vy = 0;
+      }
+      if (af.biteT <= 0) {
+        if (v && !v.finished && !v.swallowed) {
+          v.bittenBy = null;
+          v.anglerCd = 2.6;
+          if (af.biteDir === 'up') {
+            v.x = Math.max(L + 40, Math.min(R - 40, af.x + af.side * (af.r * 0.75)));
+            v.y = af.y - af.r - 36;
+            v.vx = af.side * (160 + Math.random() * 140);
+            v.vy = -520;
+            spawnFloatText(af.x + af.side * 90, af.y - af.r - 24, '앙! 위로! ⬆️', '#fde047');
+          } else {
+            v.x = Math.max(L + 40, Math.min(R - 40, af.x + af.side * (af.r * 0.85)));
+            v.y = af.y + af.r + 62;
+            v.vx = af.side * (180 + Math.random() * 140);
+            v.vy = 580;
+            spawnFloatText(af.x + af.side * 90, af.y + af.r + 36, '앙! 아래로! ⬇️', '#7dd3fc');
+          }
+          burstParticles(v.x, v.y, '#bae6fd', 12);
+          playAnglerToss(af.biteDir);
+        }
+        af.victim = null;
+        af.state = 'cooldown';
+        af.cd = 1.1;
+      }
+    }
+  }
   // 유령 모드 잔상 기록 (프레임당 1회)
   for (const r of runners) {
     if (r.ghostT > 0 && !r.finished) {
@@ -3291,12 +3612,34 @@ function stepPhysics(dt) {
       if (r.finished || r.swallowed) continue;
       // 얼음 경직: 그 자리에 꽁꽁 얼어붙는다
       if (r.stunT > 0) { r.stunT -= sub; r.vx = 0; r.vy = 0; continue; }
+      // 아귀 입에 물려 있는 동안은 아귀가 위치를 이동시킨다
+      if (r.bittenBy) { continue; }
+      // 해파리 전기충격: 찌릿! 짧게 감전됐다가 튕겨나간다
+      if (r.shockT > 0) {
+        r.shockT = Math.max(0, r.shockT - sub);
+        if (r.shockCd > 0) r.shockCd = Math.max(0, r.shockCd - sub);
+        r.vx = 0; r.vy = 0;
+        if (r.shockT === 0) {
+          r.vx = r.shockKickX;
+          r.vy = r.shockKickY;
+        }
+        continue;
+      }
       let gm = rubber ? rubber(r) : 1;
       if (r.ghostT > 0) r.ghostT = Math.max(0, r.ghostT - sub);
       if (r.ghostCd > 0) r.ghostCd = Math.max(0, r.ghostCd - sub);
       if (r.milkBoostT > 0) r.milkBoostT = Math.max(0, r.milkBoostT - sub);
       if (r.waterJumpCd > 0) r.waterJumpCd = Math.max(0, r.waterJumpCd - sub);
       if (r.tubePassT > 0) r.tubePassT = Math.max(0, r.tubePassT - sub);
+      if (r.shockCd > 0) r.shockCd = Math.max(0, r.shockCd - sub);
+      if (r.anglerCd > 0) r.anglerCd = Math.max(0, r.anglerCd - sub);
+      // 바다맵 전체 수중 부력·저항 (부드럽게 헤엄쳐 내려가는 물속 느낌)
+      if (oceanZones.length && oceanZones.some(oz => r.y >= oz.y0 && r.y <= oz.y1)) {
+        gm *= 0.84;
+        r.vx *= 1 - 0.45 * sub;
+        r.vy *= 1 - 0.45 * sub;
+        r.vx += Math.sin(performance.now() * 0.0018 + r.y * 0.01) * 55 * sub;
+      }
       if (r.slowT > 0) {
         // 달팽이 감속: 중력을 줄이고 속도를 계속 깎는다
         r.slowT -= sub;
@@ -3609,6 +3952,69 @@ function stepPhysics(dt) {
         for (const mc of milkCartons) {
           if (mc.dead || Math.abs(r.y - (mc.y + mc.h / 2)) > mc.h + 50) continue;
           collideMilkCarton(r, mc);
+        }
+        // 바다맵 산호 다중 가지 충돌
+        for (const cr of corals) {
+          if (Math.abs(r.y - cr.y) > 220 * cr.scale) continue;
+          for (const seg of cr.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, seg.t);
+        }
+        // 바다맵 물결 미역 경사로 충돌
+        for (const sw of seaweeds) {
+          if (r.y < Math.min(sw.y1, sw.y2) - 60 || r.y > Math.max(sw.y1, sw.y2) + 60) continue;
+          for (const seg of sw.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, sw.t);
+        }
+        // 바다맵 졸고 있는 초롱아귀: 가끔 공을 물어서 위로 놓거나 아래로 가져다 놓음!
+        for (const af of anglerFish) {
+          if (Math.abs(r.y - af.y) > af.r + 120) continue;
+          const mp = af.mouthPos();
+          if (af.state === 'sleep' && r.anglerCd <= 0 && Math.hypot(r.x - mp.x, r.y - mp.y) < af.r * 0.56 + r.r) {
+            af.state = 'bite';
+            af.biteT = 0.55;
+            af.biteDir = Math.random() < 0.5 ? 'up' : 'down';
+            af.victim = r;
+            r.bittenBy = af;
+            r.vx = 0; r.vy = 0;
+            playChomp();
+            burstParticles(mp.x, mp.y, '#ffffff', 8);
+            break;
+          }
+          collideCircle(r, af.x, af.y, af.r * 0.88, 0.72, 0, true);
+        }
+        if (r.bittenBy) continue;
+        // 바다맵 전기 해파리: 몸통·긴 촉수에 닿으면 전기충격(⚡)!
+        const nowS = performance.now() / 1000;
+        for (const jf of jellyFish) {
+          if (r.y < jf.y - jf.r - 40 || r.y > jf.y + jf.tentLen + 60) continue;
+          let zapped = false;
+          if (collideCircle(r, jf.x, jf.y, jf.r * 0.88, 0.85, 0, true)) zapped = true;
+          if (!zapped && r.shockCd <= 0 && Math.abs(r.x - jf.x) < jf.r * 1.45) {
+            // 5가닥 흐르는 촉수 선분과 거리 검사
+            tentLoop: for (let ti = 0; ti < jf.offsets.length; ti++) {
+              const pts = jf.tentaclePts(ti, nowS);
+              for (let k = 0; k < pts.length - 1; k++) {
+                const a = pts[k], b = pts[k + 1];
+                const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy;
+                const t = Math.max(0, Math.min(1, l2 ? ((r.x - a.x) * dx + (r.y - a.y) * dy) / l2 : 0));
+                if (Math.hypot(r.x - (a.x + dx * t), r.y - (a.y + dy * t)) < r.r + 7) {
+                  zapped = true; break tentLoop;
+                }
+              }
+            }
+          }
+          if (zapped && r.shockCd <= 0) {
+            r.shockT = 0.62;
+            r.shockCd = 1.65;
+            const away = r.x < jf.x ? -1 : 1;
+            r.shockKickX = away * (260 + Math.random() * 180);
+            r.shockKickY = 140 + Math.random() * 140;
+            r.vx = 0; r.vy = 0;
+            jf.zapT = 0.6;
+            playZap();
+            burstParticles(r.x, r.y, '#fde047', 12);
+            burstParticles(r.x, r.y, '#38bdf8', 8);
+            spawnFloatText(r.x, r.y - 28, '⚡ 전기충격!', '#fde047');
+            break;
+          }
         }
       }
       if (r.y < -400) { r.y = -400; r.vy = Math.abs(r.vy) * 0.3; }
@@ -4124,6 +4530,8 @@ function drawBackground(viewH) {
       ctx.fill();
     }
   }
+  // 바다맵 전체 수중 배경 (햇살 빛줄기 · 보글보글 기포 · 헤엄치는 작은 물고기)
+  if (oceanZones.length) drawOceanBg(viewH);
   // 신답 꿈길 맵: 마스코트 + 교육비전 배너
   if (sdActive) {
     for (const m of mascots) {
@@ -4330,6 +4738,11 @@ function drawMap() {
   for (const dk of rubberDucks) drawRubberDuck(dk, now);
   // 밀크밀크 물리 젖소
   for (const cw of dairyCows) drawDairyCow(cw, now);
+  // 바다맵 산호 · 물결 미역 · 초롱아귀 · 전기 해파리
+  for (const cr of corals) drawCoral(cr);
+  for (const sw of seaweeds) drawSeaweedRamp(sw, now);
+  for (const af of anglerFish) drawAnglerFish(af, now);
+  for (const jf of jellyFish) drawJellyFish(jf, now);
   // 사라지는 바닥
   for (const tw of traps) {
     const p = tw.timer % tw.period;
@@ -5194,6 +5607,363 @@ function drawMilkDispenser(md, now) {
   ctx.restore();
 }
 
+// 바다맵 전체 수중 배경 (햇살 빛줄기 · 흐르는 물결선 · 보글보글 기포 · 헤엄치는 작은 물고기)
+function drawOceanBg(viewH) {
+  const now = performance.now() / 1000;
+  ctx.save();
+  for (const oz of oceanZones) {
+    if (oz.y1 < camY - 120 || oz.y0 > camY + viewH + 120) continue;
+    const topY = Math.max(oz.y0, camY - 80);
+    const botY = Math.min(oz.y1, camY + viewH + 80);
+    // 위쪽 햇살 빛줄기 (수심 깊어질수록 은은해짐)
+    const depthAlpha = Math.max(0.04, 0.16 * (1 - Math.max(0, topY) / (finishY + 800)));
+    ctx.fillStyle = `rgba(186,230,253,${depthAlpha.toFixed(3)})`;
+    for (let i = 0; i < 4; i++) {
+      const rx = 110 + i * 210 + Math.sin(now * 0.7 + i * 1.4) * 28;
+      ctx.beginPath();
+      ctx.moveTo(rx, topY); ctx.lineTo(rx + 85, topY);
+      ctx.lineTo(rx - 45, botY); ctx.lineTo(rx - 135, botY);
+      ctx.closePath(); ctx.fill();
+    }
+    // 은은한 물결선 (~)
+    ctx.strokeStyle = 'rgba(186,230,253,0.22)';
+    ctx.lineWidth = 3; ctx.lineCap = 'round';
+    const firstRow = Math.floor(Math.max(oz.y0, topY) / 260) * 260;
+    for (let wy = firstRow; wy < botY; wy += 260) {
+      const wx = 120 + (((wy * 0.7) + now * 26) % (WORLD_W - 320));
+      ctx.beginPath();
+      ctx.moveTo(wx, wy);
+      ctx.quadraticCurveTo(wx + 28, wy - 12, wx + 56, wy);
+      ctx.quadraticCurveTo(wx + 84, wy + 12, wx + 112, wy);
+      ctx.stroke();
+    }
+  }
+  // 보글보글 기포
+  for (const b of oceanBubbles) {
+    if (b.y < camY - 40 || b.y > camY + viewH + 40) continue;
+    const bx = b.x + Math.sin(now * 2.3 + b.phase) * 7;
+    ctx.beginPath(); ctx.arc(bx, b.y, b.r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(224,242,254,0.24)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(224,242,254,0.65)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.arc(bx - b.r * 0.3, b.y - b.r * 0.3, b.r * 0.25, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.75)'; ctx.fill();
+  }
+  // 헤엄치는 귀여운 작은 물고기들
+  for (const f of oceanFish) {
+    if (f.y < camY - 60 || f.y > camY + viewH + 60) continue;
+    ctx.save();
+    ctx.translate(f.x, f.y + Math.sin(now * 2.8 + f.phase) * 6);
+    if (f.vx < 0) ctx.scale(-1, 1);
+    const s = f.size;
+    const wag = Math.sin(now * 9 + f.phase) * 3.5;
+    ctx.globalAlpha = 0.82;
+    ctx.fillStyle = f.color;
+    ctx.strokeStyle = 'rgba(15,23,42,0.35)';
+    ctx.lineWidth = 1.8;
+    // 꼬리
+    ctx.beginPath();
+    ctx.moveTo(-s * 0.65, 0);
+    ctx.lineTo(-s * 1.4, -s * 0.58 + wag);
+    ctx.lineTo(-s * 1.4, s * 0.58 + wag);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    // 몸통
+    ctx.beginPath(); ctx.ellipse(0, 0, s, s * 0.62, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 눈
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(s * 0.42, -s * 0.14, s * 0.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(s * 0.48, -s * 0.14, s * 0.1, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// 바다맵 산호 (벽에서 뻗어 나오는 다중 가지 산호 — 외벽 안쪽으로 깔끔하게 클리핑)
+function drawCoral(cr) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L + 2, cr.y - 240, R - L - 4, 480);
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const all = cr.segs.concat(cr.twigs);
+  // 어두운 외곽선
+  ctx.strokeStyle = shade(cr.color, -55);
+  for (const seg of all) {
+    ctx.lineWidth = seg.t + 7;
+    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
+  }
+  // 화사한 산호 본체
+  ctx.strokeStyle = cr.color;
+  for (const seg of all) {
+    ctx.lineWidth = seg.t;
+    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
+  }
+  // 부드러운 하이라이트 & 산호 점무늬
+  ctx.strokeStyle = 'rgba(255,255,255,0.34)';
+  for (const seg of cr.segs) {
+    ctx.lineWidth = Math.max(4, seg.t * 0.28);
+    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1 - 3); ctx.lineTo(seg.x2, seg.y2 - 3); ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.45)';
+  for (const seg of cr.segs) {
+    for (const f of [0.35, 0.7, 0.92]) {
+      ctx.beginPath();
+      ctx.arc(seg.x1 + (seg.x2 - seg.x1) * f, seg.y1 + (seg.y2 - seg.y1) * f, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// 바다맵 물결치는 미역 경사로
+function drawSeaweedRamp(sw, now) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L + 2, Math.min(sw.y1, sw.y2) - 80, R - L - 4, Math.abs(sw.y2 - sw.y1) + 160);
+  ctx.clip();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const wavePts = sw.pts.map((pt, i) => {
+    const f = i / (sw.pts.length - 1);
+    const flutter = Math.sin(now * 3.2 + sw.phase + i * 0.8) * 3.5 * Math.sin(f * Math.PI);
+    return { x: pt.x, y: pt.y + flutter };
+  });
+  const trace = () => {
+    ctx.beginPath();
+    ctx.moveTo(wavePts[0].x, wavePts[0].y);
+    for (let i = 1; i < wavePts.length - 1; i++) {
+      const mx = (wavePts[i].x + wavePts[i + 1].x) / 2;
+      const my = (wavePts[i].y + wavePts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(wavePts[i].x, wavePts[i].y, mx, my);
+    }
+    const last = wavePts[wavePts.length - 1];
+    ctx.lineTo(last.x, last.y);
+  };
+  // 반투명 미역 프릴 테두리
+  trace(); ctx.strokeStyle = 'rgba(74,222,128,0.34)'; ctx.lineWidth = sw.t + 16; ctx.stroke();
+  // 진한 해초 외곽선
+  trace(); ctx.strokeStyle = '#14532d'; ctx.lineWidth = sw.t + 6; ctx.stroke();
+  // 선명한 미역 초록 본체
+  trace(); ctx.strokeStyle = '#16a34a'; ctx.lineWidth = sw.t; ctx.stroke();
+  // 연두빛 중앙 잎맥
+  trace(); ctx.strokeStyle = '#86efac'; ctx.lineWidth = Math.max(3, sw.t * 0.26); ctx.stroke();
+  ctx.restore();
+}
+
+// 바다맵 거대 초롱아귀 (졸고 있는 Z z · 빛나는 초롱 · 날카로운 이빨 · 물 때 눈 번쩍!)
+function drawAnglerFish(af, now) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(L + 2, af.y - af.r * 2.2, R - L - 4, af.r * 4.4);
+  ctx.clip();
+  const bob = Math.sin(now * 1.8 + af.phase) * 3.5;
+  ctx.translate(af.x, af.y + bob);
+  if (af.side < 0) ctx.scale(-1, 1);
+  // 물고 있을 때는 위 또는 아래로 고개를 기울이는 생동감!
+  if (af.state === 'bite') {
+    const prog = 1 - Math.max(0, af.biteT / 0.55);
+    ctx.rotate((af.biteDir === 'up' ? -1 : 1) * prog * 0.24);
+  }
+  const r = af.r;
+  const biting = af.state === 'bite';
+  const jawOpen = biting ? (0.34 + Math.abs(Math.sin(af.biteT * 24)) * 0.14) : 0.42;
+
+  // 1) 이마에서 뻗어 나온 빛나는 초롱 낚싯대!
+  const lureX = r * 1.08 + Math.sin(now * 2.6 + af.phase) * 8;
+  const lureY = -r * 0.48 + Math.cos(now * 2.2 + af.phase) * 6;
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.18, -r * 0.88);
+  ctx.quadraticCurveTo(r * 0.85, -r * 1.24, lureX, lureY);
+  ctx.stroke();
+  ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 2.5; ctx.stroke();
+  // 초롱 발광 후광 (심해를 은은하게 밝힘!)
+  const glowR = r * (biting ? 0.95 : 0.72) + Math.sin(now * 4 + af.phase) * 8;
+  const lg = ctx.createRadialGradient(lureX, lureY, 4, lureX, lureY, glowR);
+  lg.addColorStop(0, 'rgba(254,249,195,0.95)');
+  lg.addColorStop(0.35, 'rgba(253,224,71,0.45)');
+  lg.addColorStop(1, 'rgba(253,224,71,0)');
+  ctx.fillStyle = lg;
+  ctx.beginPath(); ctx.arc(lureX, lureY, glowR, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fef9c3'; ctx.strokeStyle = '#eab308'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(lureX, lureY, 15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  // 2) 몸통 (입 부채꼴을 파낸 둥근 거대 아귀 — 심해에서도 얼굴·눈·아가미가 또렷한 푸른빛 슬레이트!)
+  const bodyG = ctx.createRadialGradient(r * 0.1, -r * 0.28, r * 0.12, 0, 0, r * 1.08);
+  bodyG.addColorStop(0, '#7c93b8');
+  bodyG.addColorStop(0.55, '#475f85');
+  bodyG.addColorStop(1, '#1e2f4d');
+  // 입 안쪽 어두운 붉은 목구멍
+  ctx.fillStyle = '#6b1d35';
+  ctx.beginPath();
+  ctx.moveTo(r * 0.14, r * 0.15);
+  ctx.arc(0, 0, r * 0.96, -jawOpen * 0.5 + 0.18, jawOpen + 0.18);
+  ctx.closePath(); ctx.fill();
+
+  // 아귀 본체 외형
+  ctx.fillStyle = bodyG;
+  ctx.strokeStyle = '#93c5fd';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, jawOpen + 0.18, Math.PI * 2 - jawOpen * 0.45 + 0.14);
+  ctx.lineTo(r * 0.14, r * 0.16);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // 3) 날카로운 하얀 톱니 이빨 (윗니 · 아랫니 — 도안 그대로!)
+  ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+  const mx = r * 0.16, my = r * 0.16;
+  const topA = -jawOpen * 0.45 + 0.14;
+  const botA = jawOpen + 0.18;
+  const topX = Math.cos(topA) * r, topY = Math.sin(topA) * r;
+  const botX = Math.cos(botA) * r, botY = Math.sin(botA) * r;
+  for (let i = 1; i <= 5; i++) {
+    const f = i / 5.6;
+    const tx = mx + (topX - mx) * f, ty = my + (topY - my) * f;
+    ctx.beginPath();
+    ctx.moveTo(tx - 7, ty + 1); ctx.lineTo(tx + 7, ty - 2); ctx.lineTo(tx + 2, ty + 18);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    const bx = mx + (botX - mx) * f, by = my + (botY - my) * f;
+    ctx.beginPath();
+    ctx.moveTo(bx - 7, by - 1); ctx.lineTo(bx + 7, by + 2); ctx.lineTo(bx + 3, by - 17);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+  }
+
+  // 4) 아가미 곡선 (도안의 둥근 아가미!)
+  ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 4; ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.arc(-r * 0.34, r * 0.04, r * 0.28, Math.PI * 0.72, Math.PI * 1.28);
+  ctx.stroke();
+  ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(-r * 0.25, r * 0.04, r * 0.21, Math.PI * 0.76, Math.PI * 1.24);
+  ctx.stroke();
+
+  // 5) 눈: 졸고 있을 땐 감은 눈(︶) + Z z / 물 때는 눈 번쩍(◉)!
+  if (biting) {
+    ctx.fillStyle = '#fef08a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(r * 0.36, -r * 0.26, r * 0.17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#0f172a';
+    ctx.beginPath(); ctx.arc(r * 0.42, -r * 0.24, r * 0.08, 0, Math.PI * 2); ctx.fill();
+  } else {
+    ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(r * 0.36, -r * 0.28, r * 0.18, 0.25, Math.PI - 0.25);
+    ctx.stroke();
+    // 둥실둥실 떠다니는 Z z 졸음 기호!
+    ctx.save();
+    if (af.side < 0) ctx.scale(-1, 1);
+    ctx.font = '900 22px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const z1 = (now * 0.8 + af.phase) % 1;
+    const z2 = (now * 0.8 + af.phase + 0.5) % 1;
+    for (const [zf, ox, sz] of [[z1, -24, 24], [z2, 16, 18]]) {
+      ctx.globalAlpha = Math.sin(zf * Math.PI) * 0.92;
+      ctx.font = `900 ${sz}px "Pretendard Variable", Pretendard, sans-serif`;
+      ctx.fillStyle = '#e0f2fe';
+      ctx.strokeStyle = 'rgba(15,23,42,0.7)'; ctx.lineWidth = 3.5;
+      const zx = ox * af.side, zy = -r - 12 - zf * 44;
+      ctx.strokeText('Z', zx, zy); ctx.fillText('Z', zx, zy);
+    }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// 바다맵 거대 전기 해파리 (반투명 갓 + 5가닥 출렁이는 전기 촉수 + 감전 번개!)
+function drawJellyFish(jf, now) {
+  ctx.save();
+  const zapping = jf.zapT > 0;
+  const pulse = Math.sin(now * 2.8 + jf.phase) * 0.06;
+  const r = jf.r;
+
+  // 1) 5가닥 길게 흐르는 전기 촉수
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  for (let ti = 0; ti < jf.offsets.length; ti++) {
+    const pts = jf.tentaclePts(ti, now);
+    const traceTent = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let k = 1; k < pts.length - 1; k++) {
+        const mx = (pts[k].x + pts[k + 1].x) / 2;
+        const my = (pts[k].y + pts[k + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[k].x, pts[k].y, mx, my);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+    };
+    // 빛나는 외곽 오라
+    traceTent();
+    ctx.strokeStyle = zapping ? 'rgba(253,224,71,0.85)' : 'rgba(244,114,182,0.42)';
+    ctx.lineWidth = zapping ? 16 : 12;
+    ctx.stroke();
+    // 중심 촉수선
+    traceTent();
+    ctx.strokeStyle = zapping ? '#fef9c3' : 'rgba(249,168,212,0.92)';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+    // 촉수를 따라 간헐적 전기 스파크 번개!
+    if (zapping || Math.sin(now * 9 + jf.phase + ti * 2.1) > 0.72) {
+      ctx.strokeStyle = zapping ? '#38bdf8' : 'rgba(253,224,71,0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      pts.forEach((pt, k) => {
+        const jx = pt.x + (Math.random() - 0.5) * (zapping ? 18 : 9);
+        if (k === 0) ctx.moveTo(jx, pt.y); else ctx.lineTo(jx, pt.y);
+      });
+      ctx.stroke();
+    }
+  }
+
+  // 2) 반투명 발광 갓(몸통)
+  ctx.translate(jf.x, jf.y);
+  ctx.scale(1 + pulse, 1 - pulse * 0.8);
+  // 바깥 전기 발광 후광
+  const aura = ctx.createRadialGradient(0, -r * 0.1, r * 0.2, 0, 0, r * 1.55);
+  aura.addColorStop(0, zapping ? 'rgba(253,224,71,0.7)' : 'rgba(232,121,249,0.42)');
+  aura.addColorStop(1, 'rgba(192,132,252,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, 0, r * 1.55, 0, Math.PI * 2); ctx.fill();
+
+  // 해파리 갓 본체 (물결 밑단 치마 — 도안 모양 그대로!)
+  const domeG = ctx.createRadialGradient(-r * 0.2, -r * 0.45, r * 0.1, 0, 0, r * 1.1);
+  if (zapping) {
+    domeG.addColorStop(0, '#fef9c3');
+    domeG.addColorStop(0.55, '#fde047');
+    domeG.addColorStop(1, '#38bdf8');
+  } else {
+    domeG.addColorStop(0, 'rgba(252,231,243,0.92)');
+    domeG.addColorStop(0.5, 'rgba(244,114,182,0.78)');
+    domeG.addColorStop(1, 'rgba(147,51,234,0.82)');
+  }
+  ctx.fillStyle = domeG;
+  ctx.strokeStyle = zapping ? '#ffffff' : 'rgba(253,242,248,0.88)';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(-r * 0.96, r * 0.34);
+  ctx.bezierCurveTo(-r * 1.05, -r * 1.05, r * 1.05, -r * 1.05, r * 0.96, r * 0.34);
+  // 물결치는 갓 치마 4구간
+  ctx.quadraticCurveTo(r * 0.7, r * 0.62, r * 0.45, r * 0.38);
+  ctx.quadraticCurveTo(r * 0.22, r * 0.64, 0, r * 0.38);
+  ctx.quadraticCurveTo(-r * 0.22, r * 0.64, -r * 0.45, r * 0.38);
+  ctx.quadraticCurveTo(-r * 0.7, r * 0.62, -r * 0.96, r * 0.34);
+  ctx.closePath();
+  ctx.fill(); ctx.stroke();
+
+  // 갓 상단 물결 무늬 (도안의 꼭대기 무늬 디테일!)
+  ctx.fillStyle = zapping ? 'rgba(255,255,255,0.55)' : 'rgba(255,255,255,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.22, -r * 0.38, r * 0.24, r * 0.16, -0.35, 0, Math.PI * 2);
+  ctx.ellipse(r * 0.26, -r * 0.26, r * 0.16, r * 0.11, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 전기 경고 번개 아이콘
+  ctx.font = '900 22px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('⚡', 0, -r * 0.02);
+  ctx.restore();
+}
+
 // 전경 레이어: 구슬 위에 그려지는 튜브 앞쪽 테두리 · 깊은 풀 수면 오버레이 · 팝업 텍스트
 function drawMapForeground() {
   const now = performance.now() / 1000;
@@ -5237,6 +6007,26 @@ function drawRunners() {
     const dr = Math.max(r.r, minR);
     const isGhost = r.ghostT > 0;
     const isMilk = r.milkBoostT > 0;
+    const isShocked = r.shockT > 0;
+
+    // 해파리 전기충격 찌릿! 오라 + 지직거리는 번개
+    if (isShocked) {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 12, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(253,224,71,0.36)';
+      ctx.fill();
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 3;
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2 + Math.random() * 0.9;
+        const r1 = dr + 2, r2 = dr + 16;
+        ctx.beginPath();
+        ctx.moveTo(r.x + Math.cos(a) * r1, r.y + Math.sin(a) * r1);
+        ctx.lineTo(r.x + Math.cos(a + 0.25) * (r1 + 8), r.y + Math.sin(a + 0.25) * (r1 + 8));
+        ctx.lineTo(r.x + Math.cos(a - 0.1) * r2, r.y + Math.sin(a - 0.1) * r2);
+        ctx.stroke();
+      }
+    }
 
     // 유령 통과 모드 잔상 & 반투명 후광
     if (isGhost) {
@@ -5268,6 +6058,9 @@ function drawRunners() {
     }
 
     ctx.save();
+    if (isShocked) {
+      ctx.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+    }
     if (isGhost) {
       const flick = r.ghostT < 0.65 ? (0.38 + 0.32 * Math.abs(Math.sin(performance.now() / 55))) : 0.58;
       ctx.globalAlpha = flick;
@@ -5348,8 +6141,12 @@ function drawRunners() {
       ctx.stroke();
     }
 
-    // 상태 표시: 유령 통과 / 우유 가속 / 달팽이 감속 / 얼음 경직 / 자석
-    if (isGhost) {
+    // 상태 표시: 전기충격 / 유령 통과 / 우유 가속 / 달팽이 감속 / 얼음 경직 / 자석
+    if (isShocked) {
+      ctx.font = `${Math.max(22, dr * 1.05)}px sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText('⚡', r.x, r.y - dr - 18);
+    } else if (isGhost) {
       ctx.font = `800 ${Math.max(15, dr * 0.72)}px "Pretendard Variable", Pretendard, sans-serif`;
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f5f3ff';
