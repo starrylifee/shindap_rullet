@@ -2234,38 +2234,67 @@ function secMilkFinale(y) {
 
 // ── 4) (학생) 바다맵: 배경 전체가 물 · 산호 · 미역 · 졸고 있는 초롱아귀(물어서 위/아래) · 전기 해파리! ──
 function secOceanReef(y) {
-  // 도안 왼쪽 패널: 산호 + 물결치는 미역 리프 구간
+  // 1구간 (도안 왼쪽 패널): 산호 + 물결 미역 리프 + 초반 전기 해파리
   corals.push(new Coral(L, y + 170, 1, 1.05, '#fb7185'));
   corals.push(new Coral(R, y + 340, -1, 0.76, '#fb923c'));
   seaweeds.push(new SeaweedRamp(L, y + 520, 485, y + 725, 17, 13, 3.2));
-  corals.push(new Coral(R, y + 770, -1, 0.96, '#c084fc'));
-  seaweeds.push(new SeaweedRamp(R, y + 1005, 355, y + 1245, 17, 14, 3.2));
-  corals.push(new Coral(L, y + 1385, 1, 1.05, '#f472b6'));
-  return y + 1595;
+  jellyFish.push(new JellyFish(685, y + 660, 52, 225));
+  corals.push(new Coral(R, y + 920, -1, 0.92, '#c084fc'));
+  seaweeds.push(new SeaweedRamp(R, y + 1090, 355, y + 1315, 17, 14, 3.2));
+  corals.push(new Coral(L, y + 1435, 1, 1.02, '#f472b6'));
+  return y + 1635;
 }
 
 function secOceanDeep(y) {
-  // 도안 오른쪽 패널: 거대 초롱아귀(Z z 졸다 물어서 위/아래로!) + 미역 + 거대 전기 해파리!
-  anglerFish.push(new AnglerFish(L + 102, y + 295, 128, 1));
-  seaweeds.push(new SeaweedRamp(R, y + 85, 610, y + 325, 16, 12, 2.8));
-  seaweeds.push(new SeaweedRamp(L, y + 530, 475, y + 705, 16, 12, 2.8));
-  jellyFish.push(new JellyFish(660, y + 790, 64, 275));
-  corals.push(new Coral(L, y + 1065, 1, 0.85, '#38bdf8'));
-  return y + 1275;
+  // 2구간 (도안 오른쪽 패널): 거대 초롱아귀 #1 + 미역 + 거대 전기 해파리 #2·#3!
+  anglerFish.push(new AnglerFish(L + 102, y + 285, 128, 1));
+  seaweeds.push(new SeaweedRamp(R, y + 85, 595, y + 325, 16, 12, 2.8));
+  seaweeds.push(new SeaweedRamp(L, y + 530, 465, y + 705, 16, 12, 2.8));
+  jellyFish.push(new JellyFish(670, y + 760, 62, 270));
+  jellyFish.push(new JellyFish(245, y + 1015, 54, 235));
+  corals.push(new Coral(R, y + 1185, -1, 0.86, '#38bdf8'));
+  return y + 1395;
+}
+
+function secOceanAnglerAlley(y) {
+  // 3구간 (긴 맵 확장 1): 초롱아귀 협곡 — 좌·우 거대 초롱아귀 #2·#3 연속 물기 + 전기 해파리 #4·#5!
+  seaweeds.push(new SeaweedRamp(R, y + 40, 435, y + 230, 16, 12, 2.8));
+  anglerFish.push(new AnglerFish(L + 102, y + 365, 126, 1));
+  jellyFish.push(new JellyFish(655, y + 380, 54, 235));
+  seaweeds.push(new SeaweedRamp(L, y + 615, 485, y + 795, 16, 12, 2.8));
+  anglerFish.push(new AnglerFish(R - 102, y + 895, 126, -1));
+  jellyFish.push(new JellyFish(255, y + 965, 56, 245));
+  corals.push(new Coral(L, y + 1310, 1, 0.94, '#fb923c'));
+  seaweeds.push(new SeaweedRamp(R, y + 1320, 390, y + 1535, 16, 13, 3.0));
+  return y + 1650;
+}
+
+function secOceanElectricGarden(y) {
+  // 4구간 (긴 맵 확장 2): 찌릿찌릿 전기 해파리 정원 (#6·#7·#8) + 매복 초롱아귀 #4!
+  jellyFish.push(new JellyFish(250, y + 165, 56, 245));
+  jellyFish.push(new JellyFish(650, y + 295, 56, 245));
+  corals.push(new Coral(L, y + 520, 1, 0.84, '#c084fc'));
+  corals.push(new Coral(R, y + 560, -1, 0.84, '#fb7185'));
+  jellyFish.push(new JellyFish(450, y + 670, 60, 260));
+  seaweeds.push(new SeaweedRamp(R, y + 985, 420, y + 1185, 16, 12, 2.8));
+  anglerFish.push(new AnglerFish(L + 102, y + 1345, 126, 1));
+  seaweeds.push(new SeaweedRamp(R, y + 1340, 585, y + 1545, 16, 11, 2.4));
+  return y + 1690;
 }
 
 function secOceanAbyss(y) {
-  // 심해 2차 구간: 오른쪽 거대 초롱아귀 + 미역 + 쌍둥이 전기 해파리 결승 돌파!
-  anglerFish.push(new AnglerFish(R - 102, y + 275, 122, -1));
-  seaweeds.push(new SeaweedRamp(L, y + 90, 340, y + 315, 16, 12, 2.8));
-  seaweeds.push(new SeaweedRamp(R, y + 515, 425, y + 690, 16, 12, 2.8));
-  jellyFish.push(new JellyFish(240, y + 780, 58, 250));
-  corals.push(new Coral(R, y + 975, -1, 0.94, '#fb7185'));
+  // 5구간 (심해 피날레): 거대 초롱아귀 #5·#6 + 전기 해파리 #9·#10 결승 돌파!
+  anglerFish.push(new AnglerFish(R - 102, y + 245, 124, -1));
+  seaweeds.push(new SeaweedRamp(L, y + 70, 365, y + 295, 16, 12, 2.8));
+  seaweeds.push(new SeaweedRamp(R, y + 495, 425, y + 675, 16, 12, 2.8));
+  jellyFish.push(new JellyFish(235, y + 735, 58, 250));
+  anglerFish.push(new AnglerFish(L + 102, y + 1140, 120, 1));
+  corals.push(new Coral(R, y + 995, -1, 0.94, '#fb7185'));
   // 마지막 중앙 전기 해파리 관문
-  seaweeds.push(new SeaweedRamp(L, y + 1140, 275, y + 1290, 16, 10, 2.2));
-  seaweeds.push(new SeaweedRamp(R, y + 1140, 625, y + 1290, 16, 10, 2.2));
-  jellyFish.push(new JellyFish(450, y + 1285, 56, 225));
-  return y + 1630;
+  seaweeds.push(new SeaweedRamp(L, y + 1395, 285, y + 1545, 16, 10, 2.2));
+  seaweeds.push(new SeaweedRamp(R, y + 1395, 615, y + 1545, 16, 10, 2.2));
+  jellyFish.push(new JellyFish(450, y + 1530, 58, 235));
+  return y + 1885;
 }
 
 // ==========================================================
@@ -2296,7 +2325,7 @@ const MAPS = [
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#c4ecff', bottom: '#f7fcff', deco: ['🥛','🌿','☁️','✨','🌼'], cloud: true } },
   { id: 'st_ocean', name: '(학생) 바다맵', emoji: '🐠',
-    secs: ['st_ocean1', 'st_ocean2', 'st_ocean3'],
+    secs: ['st_ocean1', 'st_ocean2', 'st_ocean4', 'st_ocean5', 'st_ocean3'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, ocean: true,
     bg: { top: '#38bdf8', bottom: '#082f49', deco: ['🫧','🐚','⭐'] } },
   { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
@@ -2374,6 +2403,8 @@ function runSection(key, y, schoolName) {
     case 'st_ocean1': return secOceanReef(y);
     case 'st_ocean2': return secOceanDeep(y);
     case 'st_ocean3': return secOceanAbyss(y);
+    case 'st_ocean4': return secOceanAnglerAlley(y);
+    case 'st_ocean5': return secOceanElectricGarden(y);
     default: return secPegs(y, 3);
   }
 }
@@ -3577,7 +3608,7 @@ function stepPhysics(dt) {
         }
         af.victim = null;
         af.state = 'cooldown';
-        af.cd = 1.1;
+        af.cd = 0.85;
       }
     }
   }
@@ -3967,7 +3998,7 @@ function stepPhysics(dt) {
         for (const af of anglerFish) {
           if (Math.abs(r.y - af.y) > af.r + 120) continue;
           const mp = af.mouthPos();
-          if (af.state === 'sleep' && r.anglerCd <= 0 && Math.hypot(r.x - mp.x, r.y - mp.y) < af.r * 0.56 + r.r) {
+          if (af.state === 'sleep' && r.anglerCd <= 0 && Math.hypot(r.x - mp.x, r.y - mp.y) < af.r * 0.64 + r.r) {
             af.state = 'bite';
             af.biteT = 0.55;
             af.biteDir = Math.random() < 0.5 ? 'up' : 'down';
