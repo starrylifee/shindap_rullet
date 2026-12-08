@@ -1077,6 +1077,103 @@ function playZap() {
     });
   } catch (e) {}
 }
+// 복싱맵 스프링 펀치 띠용~ + 펀치 타격 소리
+function playSpringPunch() {
+  if (!_sfxGate('springPunch', 110)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    // 띠용~ 스프링 탄성음
+    const o1 = ac.createOscillator(), g1 = ac.createGain();
+    o1.type = 'triangle';
+    o1.frequency.setValueAtTime(190, t);
+    o1.frequency.exponentialRampToValueAtTime(590, t + 0.09);
+    o1.frequency.exponentialRampToValueAtTime(280, t + 0.17);
+    o1.frequency.exponentialRampToValueAtTime(470, t + 0.25);
+    g1.gain.setValueAtTime(0.20, t);
+    g1.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    o1.connect(g1); _connectOut(g1);
+    o1.start(t); o1.stop(t + 0.29);
+    // 묵직한 펀치 타격 저음
+    const o2 = ac.createOscillator(), g2 = ac.createGain();
+    o2.type = 'sine';
+    o2.frequency.setValueAtTime(160, t);
+    o2.frequency.exponentialRampToValueAtTime(48, t + 0.13);
+    g2.gain.setValueAtTime(0.24, t);
+    g2.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    o2.connect(g2); _connectOut(g2);
+    o2.start(t); o2.stop(t + 0.15);
+  } catch (e) {}
+}
+// 복싱맵 신발 부스터 대시 가속음
+function playShoeBoost() {
+  if (!_sfxGate('shoeBoost', 110)) return;
+  [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.10, 'triangle', 0.11, i * 0.035));
+}
+// 복싱맵 복싱 장갑 주변 공 밀어내기 퍽! 소리
+function playGlovePush() {
+  if (!_sfxGate('glovePush', 120)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(260, t);
+    o.frequency.exponentialRampToValueAtTime(68, t + 0.15);
+    g.gain.setValueAtTime(0.20, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.18);
+    beep(620, 0.08, 'triangle', 0.10, 0.03);
+  } catch (e) {}
+}
+// 복싱맵 빙판길 미끄러짐 반짝음
+function playIceSlide() {
+  if (!_sfxGate('iceSlide', 170)) return;
+  beep(1320, 0.07, 'sine', 0.055);
+  beep(1760, 0.08, 'sine', 0.045, 0.04);
+}
+// 우주맵 웜홀 워프 사운드 (앞지르기: 상승 슝~ / 역행: 하강 휘잉~)
+function playWarpSound(isForward) {
+  if (!_sfxGate(isForward ? 'warpFwd' : 'warpBack', 120)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = isForward ? 'sine' : 'sawtooth';
+    o.frequency.setValueAtTime(isForward ? 260 : 920, t);
+    o.frequency.exponentialRampToValueAtTime(isForward ? 1320 : 190, t + 0.24);
+    g.gain.setValueAtTime(isForward ? 0.16 : 0.13, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.27);
+    if (isForward) beep(1560, 0.11, 'triangle', 0.09, 0.09);
+  } catch (e) {}
+}
+// 우주맵 UFO 트랙터 빔 소리
+function playUfoBeam() {
+  if (!_sfxGate('ufoBeam', 160)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    [0, 0.06, 0.12].forEach((dt, i) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime([540, 720, 610][i], t + dt);
+      o.frequency.exponentialRampToValueAtTime([760, 560, 920][i], t + dt + 0.058);
+      g.gain.setValueAtTime(0.12, t + dt);
+      g.gain.exponentialRampToValueAtTime(0.001, t + dt + 0.062);
+      o.connect(g); _connectOut(g);
+      o.start(t + dt); o.stop(t + dt + 0.065);
+    });
+  } catch (e) {}
+}
+// 우주맵 행성 슬링샷 튕김 소리
+function playPlanetBounce() {
+  if (!_sfxGate('planetBounce', 90)) return;
+  beep(392, 0.09, 'triangle', 0.09);
+  beep(587, 0.10, 'sine', 0.07, 0.03);
+}
 function updateSoundButton() { $('soundBtn').textContent = soundOn ? '소리 켬' : '소리 끔'; }
 $('soundBtn').onclick = () => { soundOn = !soundOn; saveState({ soundOn }); updateSoundButton(); };
 
@@ -1303,6 +1400,18 @@ class Runner {
     this.shockKickY = 0;
     this.anglerCd = 0;      // 아귀 물기 재피격 면역 시간
     this.bittenBy = null;   // 현재 아귀 입에 물려 있는지
+    this.shoeBoostT = 0;    // 복싱맵 신발 부스터 가속 남은 시간
+    this.shoeCd = 0;        // 신발 부스터 재획득 쿨타임
+    this.gloveAuraT = 0;    // 복싱맵 복싱 장갑(주변 공 밀어내기) 남은 시간
+    this.gloveCd = 0;       // 복싱 장갑 재획득 쿨타임
+    this.iceSlideT = 0;     // 빙판길 미끄러짐 가속 잔여 시간
+    this.iceFxCd = 0;       // 빙판길 스파크 효과 쿨타임
+    this.punchCd = 0;       // 스프링 펀치 연속 재피격 방지 쿨타임
+    this.boostTrail = [];   // 신발 부스터 속도 잔상 좌표
+    this.warpCd = 0;        // 우주맵 웜홀 연속 재진입 방지 쿨타임
+    this.ufoCd = 0;         // 우주맵 UFO 재납치 면역 시간
+    this.ufoBy = null;      // 현재 UFO 빔에 잡혀 있는지
+    this.warpGlowT = 0;     // 웜홀 통과 직후 네온 잔광 타이머
   }
 }
 class Wall {
@@ -1606,12 +1715,93 @@ class JellyFish {
   }
 }
 
+// 복싱맵 스프링 펀치: 벽에 달린 용수철 빨간 주먹 — 공이 다가오면 띠용~ 튕겨낸다!
+class SpringPunch {
+  constructor(x, y, side = 1, restLen = 126, maxExtend = 202, fistR = 34) {
+    this.x = x; this.y = y; this.side = side;   // side 1: 왼쪽벽→오른쪽, -1: 오른쪽벽→왼쪽
+    this.restLen = restLen;
+    this.maxExtend = maxExtend;
+    this.fistR = fistR;
+    this.ext = 0;         // 현재 뻗은 정도 (0: 대기 ~ 1: 최대 펀치)
+    this.punchAnim = 0;   // 펀치 연출 타이머 (초)
+    this.cd = 0;          // 재발사 쿨타임
+    this.phase = Math.random() * Math.PI * 2;
+  }
+  fistX() {
+    const reach = this.restLen + this.ext * (this.maxExtend - this.restLen);
+    return this.x + this.side * reach;
+  }
+}
+// 복싱맵 신발 부스터: 닿으면 빨라져요! (구슬 가속 + 부스터 오라)
+class ShoeBooster {
+  constructor(x, y, r = 42) {
+    this.x = x; this.y = y; this.r = r;
+    this.bounce = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 복싱맵 복싱 장갑: 빨강·하늘 한 쌍 — 닿으면 주변 공들을 힘껏 밀어내요!
+class BoxingGloveItem {
+  constructor(x, y, r = 44) {
+    this.x = x; this.y = y; this.r = r;
+    this.punchT = 0;
+    this.ringT = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+
+// 우주맵 웜홀: kind 'boost'(앞지르기 지름길 워프!) | 'back'(선두 시간역행 함정 워프 — 쿨타임 있어 뒤 주자는 통과!)
+class SpaceWormhole {
+  constructor(x, y, tx, ty, kind = 'boost', r = 36) {
+    this.x = x; this.y = y; this.tx = tx; this.ty = ty;
+    this.kind = kind;
+    this.r = r;
+    this.cd = 0;
+    this.pulse = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 우주맵 반중력 챔버: 저중력 부유 ↔ 상승 기류 교대 펄스로 선두·후발 합류 유도!
+class GravityZone {
+  constructor(x, y, w, h, period = 4.6, offset = 0) {
+    this.x = x; this.y = y; this.w = w; this.h = h;
+    this.period = period;
+    this.liftDur = 1.65;
+    this.timer = offset;
+  }
+  get lifting() { return (this.timer % this.period) >= (this.period - this.liftDur); }
+}
+// 우주맵 순찰 UFO: 초록 트랙터 빔으로 공을 잡아채 선두는 위로 납치, 후발은 아래로 터보 발사!
+class SpaceUFO {
+  constructor(x, y, minX, maxX, vx = 145) {
+    this.x = x; this.y = y; this.minX = minX; this.maxX = maxX; this.vx = vx;
+    this.beamH = 195;
+    this.beamW = 54;
+    this.state = 'patrol';   // 'patrol' | 'beam' | 'cooldown'
+    this.beamT = 0;
+    this.beamDir = 'down';
+    this.victim = null;
+    this.cd = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+// 우주맵 슬링샷 행성: 궤도 중력으로 방향을 휘고 통통 튕겨내는 고리 행성
+class SpacePlanet {
+  constructor(x, y, r = 46, kind = 'saturn') {
+    this.x = x; this.y = y; this.r = r; this.kind = kind;
+    this.hitT = 0;
+    this.phase = Math.random() * Math.PI * 2;
+  }
+}
+
 let walls = [], pegs = [], spinners = [], letters = [], enemies = [], runners = [], items = [], holes = [], pads = [], traps = [];
 let fans = [], bananas = [], slimes = [];
 let solidBlocks = [], ghostOrbs = [], waterZones = [], swimTubes = [], rubberDucks = [];
 let dairyCows = [], milkCartons = [], milkDispensers = [], floatingTexts = [];
 let corals = [], seaweeds = [], anglerFish = [], jellyFish = [];
 let oceanZones = [], oceanFish = [], oceanBubbles = [];
+let springPunches = [], shoeBoosters = [], boxingGloves = [], boxingZones = [];
+let spaceWormholes = [], gravityZones = [], spaceUFOs = [], spacePlanets = [], spaceZones = [];
 let gateWalls = [], gateOpen = false;
 let finishY = 5000;
 let particles = [];   // 월드 좌표 파티클 (블록 깨질 때)
@@ -2297,6 +2487,238 @@ function secOceanAbyss(y) {
   return y + 1885;
 }
 
+// ── 5) (학생) 복싱맵: 빙판길(하늘+노랑 미끄럼틀) · 스프링 펀치(띠용~) · 신발 부스터(빨라져요) · 복싱 장갑(주변 공 밀어내기)! ──
+function secBoxingRound1(y) {
+  // 1라운드 (도안 그대로 오프닝): 우→중앙 빙판길 · 좌/우 스프링 펀치 · 신발 부스터 · 복싱 장갑 · 하단 빙판 깔때기!
+  walls.push(new Wall(R, y + 65, 370, y + 365, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(L, y + 395, 1, 128, 202, 34));
+  shoeBoosters.push(new ShoeBooster(685, y + 585, 42));
+  boxingGloves.push(new BoxingGloveItem(255, y + 835, 44));
+  springPunches.push(new SpringPunch(R, y + 920, -1, 128, 202, 34));
+  // 도안 하단 파랑+노랑 빙판길 깔때기
+  walls.push(new Wall(L, y + 1110, 355, y + 1275, 22, 'iceTrack'));
+  walls.push(new Wall(R, y + 1110, 545, y + 1275, 22, 'iceTrack'));
+  return y + 1420;
+}
+
+function secBoxingIceSlide(y) {
+  // 2라운드: 고속 빙판길 지그재그 + 코너 스프링 펀치 + 쌍둥이 복싱 장갑!
+  walls.push(new Wall(L, y + 60, 575, y + 305, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(R, y + 345, -1, 126, 206, 34));
+  shoeBoosters.push(new ShoeBooster(450, y + 485, 42));
+  walls.push(new Wall(R, y + 610, 315, y + 865, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(L, y + 905, 1, 126, 206, 34));
+  boxingGloves.push(new BoxingGloveItem(280, y + 1125, 42));
+  boxingGloves.push(new BoxingGloveItem(620, y + 1125, 42));
+  walls.push(new Wall(L, y + 1280, 290, y + 1420, 22, 'iceTrack'));
+  walls.push(new Wall(R, y + 1280, 610, y + 1420, 22, 'iceTrack'));
+  return y + 1560;
+}
+
+function secBoxingPunchAlley(y) {
+  // 3라운드: 스프링 펀치 4연타 링 + 중앙 복싱 장갑 + 빙판 쐐기 분기!
+  shoeBoosters.push(new ShoeBooster(255, y + 110, 40));
+  shoeBoosters.push(new ShoeBooster(645, y + 110, 40));
+  springPunches.push(new SpringPunch(L, y + 295, 1, 130, 215, 35));
+  springPunches.push(new SpringPunch(R, y + 515, -1, 130, 215, 35));
+  boxingGloves.push(new BoxingGloveItem(450, y + 640, 46));
+  springPunches.push(new SpringPunch(L, y + 805, 1, 130, 215, 35));
+  springPunches.push(new SpringPunch(R, y + 1025, -1, 130, 215, 35));
+  // 중앙 빙판 쐐기 (꼭대기 범퍼로 걸림 방지)
+  pegs.push(new Peg(450, y + 1140, 14, true));
+  walls.push(new Wall(450, y + 1152, 215, y + 1350, 22, 'iceTrack'));
+  walls.push(new Wall(450, y + 1152, 685, y + 1350, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(140, y + 1465, 40));
+  shoeBoosters.push(new ShoeBooster(760, y + 1465, 40));
+  return y + 1620;
+}
+
+function secBoxingGloveArena(y) {
+  // 4라운드: 빙판길 슬라럼 + 복싱 장갑 3각 대난투 + 좌·우 원투 스프링 펀치!
+  walls.push(new Wall(L, y + 55, 470, y + 235, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(695, y + 225, 42));
+  walls.push(new Wall(R, y + 370, 430, y + 550, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(205, y + 540, 42));
+  boxingGloves.push(new BoxingGloveItem(260, y + 755, 44));
+  boxingGloves.push(new BoxingGloveItem(640, y + 755, 44));
+  boxingGloves.push(new BoxingGloveItem(450, y + 950, 46));
+  springPunches.push(new SpringPunch(L, y + 1075, 1, 126, 198, 34));
+  springPunches.push(new SpringPunch(R, y + 1235, -1, 126, 198, 34));
+  walls.push(new Wall(L, y + 1350, 520, y + 1510, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(685, y + 1485, 42));
+  return y + 1600;
+}
+
+function secBoxingFinale(y) {
+  // 7라운드 (챔피언 결정전): 도안 하단의 시그니처 빙판길 깔때기 + 수직 결승 통로!
+  walls.push(new Wall(R, y + 55, 360, y + 285, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(L, y + 355, 1, 128, 204, 35));
+  shoeBoosters.push(new ShoeBooster(685, y + 485, 44));
+  boxingGloves.push(new BoxingGloveItem(275, y + 665, 45));
+  boxingGloves.push(new BoxingGloveItem(625, y + 665, 45));
+  springPunches.push(new SpringPunch(L, y + 835, 1, 124, 192, 34));
+  springPunches.push(new SpringPunch(R, y + 995, -1, 124, 192, 34));
+  shoeBoosters.push(new ShoeBooster(450, y + 1090, 44));
+  // 도안 맨 아래 파랑+노랑 빙판길 깔때기와 결승 출구
+  walls.push(new Wall(L, y + 1215, 365, y + 1405, 24, 'iceTrack'));
+  walls.push(new Wall(365, y + 1405, 365, y + 1525, 16, 'iceTrack'));
+  walls.push(new Wall(R, y + 1215, 535, y + 1405, 24, 'iceTrack'));
+  walls.push(new Wall(535, y + 1405, 535, y + 1525, 16, 'iceTrack'));
+  return y + 1630;
+}
+
+function secBoxingIceHighway(y) {
+  // 5라운드 (긴 맵 확장 1): 빙판 고속도로 연속 슬라이드 + 신발 부스터 추월전 + 기습 펀치!
+  walls.push(new Wall(R, y + 55, 330, y + 265, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(L, y + 395, 1, 124, 198, 34));
+  shoeBoosters.push(new ShoeBooster(645, y + 435, 42));
+  walls.push(new Wall(L, y + 530, 560, y + 725, 22, 'iceTrack'));
+  springPunches.push(new SpringPunch(R, y + 860, -1, 124, 198, 34));
+  boxingGloves.push(new BoxingGloveItem(310, y + 965, 44));
+  walls.push(new Wall(R, y + 1085, 355, y + 1275, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(220, y + 1320, 42));
+  shoeBoosters.push(new ShoeBooster(695, y + 1400, 42));
+  walls.push(new Wall(L, y + 1455, 425, y + 1610, 22, 'iceTrack'));
+  return y + 1700;
+}
+
+function secBoxingTitleMatch(y) {
+  // 6라운드 (긴 맵 확장 2): 타이틀 매치 난타전 — 복싱 장갑 4각 링 · 스프링 펀치 러시 · 쌍둥이 빙판 쐐기!
+  boxingGloves.push(new BoxingGloveItem(255, y + 135, 44));
+  boxingGloves.push(new BoxingGloveItem(645, y + 135, 44));
+  springPunches.push(new SpringPunch(L, y + 310, 1, 128, 206, 35));
+  springPunches.push(new SpringPunch(R, y + 480, -1, 128, 206, 35));
+  // 좌·우 빙판 쐐기 분기
+  pegs.push(new Peg(265, y + 635, 14, true));
+  walls.push(new Wall(265, y + 648, 125, y + 810, 22, 'iceTrack'));
+  walls.push(new Wall(265, y + 648, 405, y + 810, 22, 'iceTrack'));
+  pegs.push(new Peg(635, y + 635, 14, true));
+  walls.push(new Wall(635, y + 648, 495, y + 810, 22, 'iceTrack'));
+  walls.push(new Wall(635, y + 648, 775, y + 810, 22, 'iceTrack'));
+  shoeBoosters.push(new ShoeBooster(450, y + 865, 44));
+  boxingGloves.push(new BoxingGloveItem(275, y + 1045, 44));
+  boxingGloves.push(new BoxingGloveItem(625, y + 1045, 44));
+  springPunches.push(new SpringPunch(L, y + 1230, 1, 128, 206, 35));
+  springPunches.push(new SpringPunch(R, y + 1405, -1, 128, 206, 35));
+  walls.push(new Wall(L, y + 1500, 325, y + 1635, 22, 'iceTrack'));
+  walls.push(new Wall(R, y + 1500, 575, y + 1635, 22, 'iceTrack'));
+  return y + 1740;
+}
+
+// ── 오리지널 우주 대역전 맵: 웜홀 워프 · 반중력 합류 챔버 · 순찰 UFO · 행성 슬링샷 · 타이밍 에어락! ──
+function secSpaceLaunch(y) {
+  // 1구역: 발사대 분기 + 중앙 타이밍 에어락 + 양날개 앞지르기 웜홀 & 중앙 시간역행 함정
+  walls.push(new Wall(L, y + 40, 330, y + 210, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 40, 570, y + 210, 14, 'spaceRail'));
+  // 닫혀 있으면 좌우로 흩어지고, 열리면 직행 추월하는 타이밍 에어락!
+  traps.push(new TrapWall(330, y + 230, 570, y + 230, 12, 3.8, 1.2));
+  spacePlanets.push(new SpacePlanet(450, y + 445, 48, 'saturn'));
+  // 양쪽 외곽 고위험 앞지르기 웜홀 (+720px 아래로 단숨에 워프!)
+  spaceWormholes.push(new SpaceWormhole(135, y + 515, 255, y + 1235, 'boost', 38));
+  spaceWormholes.push(new SpaceWormhole(765, y + 515, 645, y + 1235, 'boost', 38));
+  // 중앙 빠른 길의 선두 견제 시간역행 웜홀 (-460px 위로 리와인드, 1명 잡으면 2.4초 휴식)
+  spaceWormholes.push(new SpaceWormhole(450, y + 790, 450, y + 320, 'back', 36));
+  walls.push(new Wall(L, y + 840, 355, y + 1010, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 840, 545, y + 1010, 14, 'spaceRail'));
+  spinners.push(new Spinner(450, y + 1120, 125, 2.3, 2, 12, 2));
+  return y + 1480;
+}
+
+function secSpaceAntiGrav(y) {
+  // 2구역: 반중력 합류 챔버 (선두가 둥실 뜨는 사이 후발 추격!) + 행성 핀볼 + UFO 초계!
+  gravityZones.push(new GravityZone(L + 10, y + 55, R - L - 20, 620, 4.5, 0.4));
+  spacePlanets.push(new SpacePlanet(255, y + 250, 42, 'mars'));
+  spacePlanets.push(new SpacePlanet(645, y + 250, 42, 'neptune'));
+  spacePlanets.push(new SpacePlanet(450, y + 485, 46, 'jupiter'));
+  // 좌우 하단 가이드 레일
+  walls.push(new Wall(L, y + 735, 310, y + 875, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 735, 590, y + 875, 14, 'spaceRail'));
+  // 순찰 UFO #1 (선두는 위로 납치, 후발은 아래로 터보!)
+  spaceUFOs.push(new SpaceUFO(450, y + 965, 175, 725, 165));
+  // UFO 아래 엇갈린 우주 레일 + 웜홀 지름길
+  walls.push(new Wall(L, y + 1225, 540, y + 1395, 14, 'spaceRail'));
+  spaceWormholes.push(new SpaceWormhole(765, y + 1250, 450, y + 1940, 'boost', 36));
+  return y + 1540;
+}
+
+function secSpaceAirlock(y) {
+  // 3구역: 궤도 에어락 2단 타이밍 관문 + 회전 위성팔 + 웜홀 역전!
+  walls.push(new Wall(R, y + 55, 360, y + 240, 14, 'spaceRail'));
+  traps.push(new TrapWall(L + 10, y + 255, 345, y + 295, 12, 3.6, 0.0));
+  spinners.push(new Spinner(215, y + 470, 115, -2.5, 3, 12, 2));
+  spacePlanets.push(new SpacePlanet(635, y + 485, 48, 'saturn'));
+  // 2단 에어락: 중앙이 열리면 지름길 직행, 닫히면 양쪽 행성으로 우회
+  walls.push(new Wall(L, y + 725, 335, y + 855, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 725, 565, y + 855, 14, 'spaceRail'));
+  traps.push(new TrapWall(335, y + 865, 565, y + 865, 12, 3.6, 1.8));
+  spaceWormholes.push(new SpaceWormhole(145, y + 995, 310, y + 1720, 'boost', 36));
+  spaceWormholes.push(new SpaceWormhole(450, y + 1140, 450, y + 610, 'back', 35));
+  spinners.push(new Spinner(665, y + 1235, 115, 2.4, 2, 12, 2));
+  walls.push(new Wall(R, y + 1380, 480, y + 1515, 14, 'spaceRail'));
+  return y + 1600;
+}
+
+function secSpaceWormholeMaze(y) {
+  // 4구역: 웜홀 미로 대역전 존 — 앞지르기 웜홀 2개 · 시간역행 웜홀 2개 · UFO #2 · 슬링샷 행성!
+  spacePlanets.push(new SpacePlanet(450, y + 195, 46, 'jupiter'));
+  spaceWormholes.push(new SpaceWormhole(155, y + 270, 290, y + 1040, 'boost', 38));
+  spaceWormholes.push(new SpaceWormhole(745, y + 270, 610, y + 1040, 'boost', 38));
+  walls.push(new Wall(L, y + 425, 365, y + 585, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 425, 535, y + 585, 14, 'spaceRail'));
+  // 중앙 하강로의 선두 견제 시간역행 포털
+  spaceWormholes.push(new SpaceWormhole(450, y + 675, 450, y + 90, 'back', 35));
+  spaceUFOs.push(new SpaceUFO(320, y + 855, 165, 735, -175));
+  spacePlanets.push(new SpacePlanet(255, y + 1235, 42, 'neptune'));
+  spacePlanets.push(new SpacePlanet(645, y + 1235, 42, 'mars'));
+  spaceWormholes.push(new SpaceWormhole(450, y + 1410, 450, y + 880, 'back', 34));
+  return y + 1620;
+}
+
+function secSpaceMeteorBelt(y) {
+  // 5구역: 쌍둥이 교차 반중력 벨트 (왼쪽 뜰 때 오른쪽 하강!) + 소행성 행성 슬라럼 + UFO #3!
+  gravityZones.push(new GravityZone(L + 10, y + 45, 395, 560, 4.4, 0.0));
+  gravityZones.push(new GravityZone(455, y + 45, 390, 560, 4.4, 2.2));
+  spacePlanets.push(new SpacePlanet(245, y + 235, 40, 'mars'));
+  spacePlanets.push(new SpacePlanet(655, y + 235, 40, 'saturn'));
+  spacePlanets.push(new SpacePlanet(450, y + 450, 44, 'neptune'));
+  walls.push(new Wall(L, y + 670, 520, y + 855, 14, 'spaceRail'));
+  spaceWormholes.push(new SpaceWormhole(755, y + 730, 580, y + 1475, 'boost', 38));
+  spaceUFOs.push(new SpaceUFO(550, y + 960, 170, 730, 180));
+  walls.push(new Wall(R, y + 1220, 380, y + 1405, 14, 'spaceRail'));
+  spacePlanets.push(new SpacePlanet(210, y + 1390, 42, 'jupiter'));
+  return y + 1560;
+}
+
+function secSpaceOvertake(y) {
+  // 6구역: 초광속 추월 회랑 — 에어락 + 회전 위성 + 장거리 대역전 웜홀!
+  spinners.push(new Spinner(270, y + 195, 115, 2.5, 2, 12, 2));
+  spinners.push(new Spinner(630, y + 195, 115, -2.5, 2, 12, 2));
+  walls.push(new Wall(L, y + 410, 355, y + 560, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 410, 545, y + 560, 14, 'spaceRail'));
+  traps.push(new TrapWall(355, y + 575, 545, y + 575, 12, 3.5, 0.9));
+  // 좌·우 초장거리 추월 웜홀 (+820px!)
+  spaceWormholes.push(new SpaceWormhole(140, y + 715, 290, y + 1515, 'boost', 38));
+  spaceWormholes.push(new SpaceWormhole(760, y + 715, 610, y + 1515, 'boost', 38));
+  spacePlanets.push(new SpacePlanet(450, y + 835, 48, 'saturn'));
+  spaceWormholes.push(new SpaceWormhole(450, y + 1095, 450, y + 520, 'back', 35));
+  walls.push(new Wall(L, y + 1185, 345, y + 1350, 14, 'spaceRail'));
+  walls.push(new Wall(R, y + 1185, 555, y + 1350, 14, 'spaceRail'));
+  return y + 1560;
+}
+
+function secSpaceFinale(y) {
+  // 7구역 (우주 도킹 파이널): 막판 반중력 펄스 + UFO #4 + 최후의 대역전 웜홀 → 움직이는 우주 도킹문!
+  gravityZones.push(new GravityZone(L + 10, y + 45, R - L - 20, 420, 4.2, 1.3));
+  spacePlanets.push(new SpacePlanet(280, y + 250, 42, 'neptune'));
+  spacePlanets.push(new SpacePlanet(620, y + 250, 42, 'mars'));
+  // 최후의 역전 찬스: 양옆 끝 웜홀로 들어가면 움직이는 도킹문 바로 위까지 단숨에 점프!
+  spaceWormholes.push(new SpaceWormhole(135, y + 560, 340, y + 1130, 'boost', 38));
+  spaceWormholes.push(new SpaceWormhole(765, y + 560, 560, y + 1130, 'boost', 38));
+  spaceUFOs.push(new SpaceUFO(450, y + 625, 175, 725, 190));
+  spinners.push(new Spinner(450, y + 960, 130, 2.4, 2, 12, 2));
+  return y + 1180;
+}
+
 // ==========================================================
 //  맵 목록
 // ==========================================================
@@ -2328,6 +2750,15 @@ const MAPS = [
     secs: ['st_ocean1', 'st_ocean2', 'st_ocean4', 'st_ocean5', 'st_ocean3'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, ocean: true,
     bg: { top: '#38bdf8', bottom: '#082f49', deco: ['🫧','🐚','⭐'] } },
+  { id: 'st_boxing', name: '(학생) 복싱맵', emoji: '🥊',
+    secs: ['st_boxing1', 'st_boxing2', 'st_boxing3', 'st_boxing4', 'st_boxing6', 'st_boxing7', 'st_boxing5'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true, boxing: true,
+    bg: { top: '#f1f5f9', bottom: '#dbeafe', deco: ['🥊','❄️','👟','💥','🏆'] } },
+  // ★ 오리지널 역전 특화 우주 맵: 웜홀 워프 · 반중력 합류 챔버 · 순찰 UFO · 행성 슬링샷 · 움직이는 도킹문
+  { id: 'space_comeback', name: '우주 대역전', emoji: '🚀',
+    secs: ['sp_launch', 'sp_antigrav', 'sp_airlock', 'sp_wormhole', 'sp_meteor', 'sp_overtake', 'sp_finale'],
+    finish: 'moving', space: true, noHoles: true,
+    bg: { top: '#090b24', bottom: '#1b1445', deco: ['✨','🪐','☄️','🌟','🛰️'] } },
   { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
     bg: { top: '#9fdcaa', bottom: '#e8f8d8', deco: ['🌲','🌳','🍄','🌼','🐿️'], cloud: true } },
   { id: 'windmill', name: '바람개비 왕국', emoji: '🌀', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
@@ -2405,6 +2836,20 @@ function runSection(key, y, schoolName) {
     case 'st_ocean3': return secOceanAbyss(y);
     case 'st_ocean4': return secOceanAnglerAlley(y);
     case 'st_ocean5': return secOceanElectricGarden(y);
+    case 'st_boxing1': return secBoxingRound1(y);
+    case 'st_boxing2': return secBoxingIceSlide(y);
+    case 'st_boxing3': return secBoxingPunchAlley(y);
+    case 'st_boxing4': return secBoxingGloveArena(y);
+    case 'st_boxing5': return secBoxingFinale(y);
+    case 'st_boxing6': return secBoxingIceHighway(y);
+    case 'st_boxing7': return secBoxingTitleMatch(y);
+    case 'sp_launch': return secSpaceLaunch(y);
+    case 'sp_antigrav': return secSpaceAntiGrav(y);
+    case 'sp_airlock': return secSpaceAirlock(y);
+    case 'sp_wormhole': return secSpaceWormholeMaze(y);
+    case 'sp_meteor': return secSpaceMeteorBelt(y);
+    case 'sp_overtake': return secSpaceOvertake(y);
+    case 'sp_finale': return secSpaceFinale(y);
     default: return secPegs(y, 3);
   }
 }
@@ -2467,6 +2912,19 @@ function spotClear(x, y, rad) {
   for (const jf of jellyFish) {
     if (Math.abs(x - jf.x) < jf.r + rad + 26 && y > jf.y - jf.r - rad && y < jf.y + jf.tentLen + rad) return false;
   }
+  for (const sp of springPunches) {
+    const reachX = sp.x + sp.side * (sp.maxExtend + sp.fistR);
+    const minX = Math.min(sp.x, reachX) - rad, maxX = Math.max(sp.x, reachX) + rad;
+    if (x >= minX && x <= maxX && Math.abs(y - sp.y) < sp.fistR + rad + 26) return false;
+  }
+  for (const sb of shoeBoosters) if (Math.hypot(x - sb.x, y - sb.y) < rad + sb.r + 36) return false;
+  for (const bg of boxingGloves) if (Math.hypot(x - bg.x, y - bg.y) < rad + bg.r + 36) return false;
+  for (const wh of spaceWormholes) {
+    if (Math.hypot(x - wh.x, y - wh.y) < rad + wh.r + 42) return false;
+    if (Math.hypot(x - wh.tx, y - wh.ty) < rad + 48) return false;
+  }
+  for (const pl of spacePlanets) if (Math.hypot(x - pl.x, y - pl.y) < rad + pl.r + 34) return false;
+  for (const ufo of spaceUFOs) if (Math.abs(y - ufo.y) < rad + 65) return false;
   return true;
 }
 
@@ -2498,6 +2956,8 @@ function probeFlow(fy) {
       for (const cr of corals) for (const seg of cr.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, seg.t);
       for (const sw of seaweeds) for (const seg of sw.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, sw.t);
       for (const af of anglerFish) collideCircle(r, af.x, af.y, af.r * 0.88, false);
+      for (const sp of springPunches) collideCircle(r, sp.fistX(), sp.y, sp.fistR, false);
+      for (const pl of spacePlanets) collideCircle(r, pl.x, pl.y, pl.r, false);
       for (const s of spinners) for (const seg of s.segments())
         collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t);
       // 글자 블록은 실제 경기에서 깨져서 뚫리므로 프로브는 통과시킨다
@@ -2605,6 +3065,8 @@ function buildMap(mapDef, previewOnly) {
   dairyCows = []; milkCartons = []; milkDispensers = []; floatingTexts = [];
   corals = []; seaweeds = []; anglerFish = []; jellyFish = [];
   oceanZones = []; oceanFish = []; oceanBubbles = [];
+  springPunches = []; shoeBoosters = []; boxingGloves = []; boxingZones = [];
+  spaceWormholes = []; gravityZones = []; spaceUFOs = []; spacePlanets = []; spaceZones = [];
   // 🍄 커지기 규칙 — 버섯숲·분열 연구소 맵은 최대 46 (워터파크는 튜브 구멍 통과를 위해 24로 제한)
   growMax = mapDef.growMaxCap || ((mapDef.mushroom || mapDef.cloneLab) ? 46 : 34);
   growFactor = (mapDef.mushroom || mapDef.cloneLab) ? 1.22 : 1.35;
@@ -2648,6 +3110,8 @@ function buildMap(mapDef, previewOnly) {
       ss.forEach(k => { y = runSection(k, y, schoolName); });
       bgZones.push({ y0: z0, y1: y, bg: d.bg || DEFAULT_BG });
       if (d.ocean) oceanZones.push({ y0: z0, y1: y });
+      if (d.boxing) boxingZones.push({ y0: z0, y1: y });
+      if (d.space) spaceZones.push({ y0: z0, y1: y });
     });
   } else {
     let secs = mapDef.secs;
@@ -2913,6 +3377,14 @@ function buildMap(mapDef, previewOnly) {
   if (mapDef.ocean && !mapDef.chain) {
     oceanZones.push({ y0: -500, y1: finishY + 400 });
   }
+  // 복싱맵 링 로프 배경 영역 준비
+  if (mapDef.boxing && !mapDef.chain) {
+    boxingZones.push({ y0: -500, y1: finishY + 400 });
+  }
+  // 우주 대역전 맵 우주 성운·별빛 배경 영역 준비
+  if (mapDef.space && !mapDef.chain) {
+    spaceZones.push({ y0: -500, y1: finishY + 400 });
+  }
   if (oceanZones.length) {
     const fishPalette = ['#fde047', '#fb923c', '#f472b6', '#a5f3fc', '#60a5fa', '#34d399'];
     for (const oz of oceanZones) {
@@ -3129,9 +3601,16 @@ function renderMinimap() {
       : w.style === 'milkWhite' ? '#94a3b8'
       : w.style === 'ghost' ? '#a78bfa'
       : w.style === 'waterSlide' ? '#0284c7'
+      : w.style === 'iceTrack' ? '#38bdf8'
+      : w.style === 'spaceRail' ? '#38bdf8'
       : th.wallOuter;
     mx.lineWidth = Math.max(34, w.t * 2.2);
     mx.beginPath(); mx.moveTo(w.x1, w.y1); mx.lineTo(w.x2, w.y2); mx.stroke();
+    if (w.style === 'iceTrack') {
+      mx.strokeStyle = '#facc15';
+      mx.lineWidth = Math.max(16, w.t * 0.95);
+      mx.beginPath(); mx.moveTo(w.x1, w.y1 + 14); mx.lineTo(w.x2, w.y2 + 14); mx.stroke();
+    }
   }
   // 미니맵 사각 기둥 · 유령 오브 · 튜브 · 오리 · 젖소 · 서울우유 블록 · 우유 아이콘
   for (const b of solidBlocks) {
@@ -3193,6 +3672,46 @@ function renderMinimap() {
     for (const off of [-0.45, 0, 0.45]) {
       mx.beginPath(); mx.moveTo(jf.x + off * jf.r, jf.y); mx.lineTo(jf.x + off * jf.r, jf.y + jf.tentLen); mx.stroke();
     }
+  }
+  // 미니맵 복싱맵 오브젝트 (스프링 펀치 · 신발 부스터 · 복싱 장갑)
+  for (const sp of springPunches) {
+    const fx = sp.fistX();
+    mx.strokeStyle = '#334155'; mx.lineWidth = 18;
+    mx.beginPath(); mx.moveTo(sp.x, sp.y); mx.lineTo(fx, sp.y); mx.stroke();
+    mx.fillStyle = '#dc2626';
+    mx.beginPath(); mx.arc(fx, sp.y, sp.fistR + 12, 0, Math.PI * 2); mx.fill();
+  }
+  for (const sb of shoeBoosters) {
+    mx.fillStyle = '#facc15';
+    mx.beginPath(); mx.arc(sb.x, sb.y, sb.r + 12, 0, Math.PI * 2); mx.fill();
+    mx.fillStyle = '#38bdf8';
+    mx.beginPath(); mx.arc(sb.x, sb.y, sb.r * 0.6, 0, Math.PI * 2); mx.fill();
+  }
+  for (const bg of boxingGloves) {
+    mx.fillStyle = '#ef4444';
+    mx.beginPath(); mx.arc(bg.x - 24, bg.y, 28, 0, Math.PI * 2); mx.fill();
+    mx.fillStyle = '#60a5fa';
+    mx.beginPath(); mx.arc(bg.x + 24, bg.y, 28, 0, Math.PI * 2); mx.fill();
+  }
+  // 미니맵 우주 대역전 오브젝트 (반중력 챔버 · 웜홀 · 행성 · UFO)
+  for (const gz of gravityZones) {
+    mx.fillStyle = 'rgba(139,92,246,0.28)';
+    mx.fillRect(gz.x, gz.y, gz.w, gz.h);
+  }
+  for (const wh of spaceWormholes) {
+    mx.strokeStyle = wh.kind === 'boost' ? 'rgba(34,211,238,0.55)' : 'rgba(244,63,94,0.45)';
+    mx.lineWidth = 10;
+    mx.beginPath(); mx.moveTo(wh.x, wh.y); mx.lineTo(wh.tx, wh.ty); mx.stroke();
+    mx.fillStyle = wh.kind === 'boost' ? '#22d3ee' : '#f43f5e';
+    mx.beginPath(); mx.arc(wh.x, wh.y, wh.r + 12, 0, Math.PI * 2); mx.fill();
+  }
+  for (const pl of spacePlanets) {
+    mx.fillStyle = pl.kind === 'mars' ? '#fb7185' : pl.kind === 'neptune' ? '#38bdf8' : pl.kind === 'jupiter' ? '#f59e0b' : '#fde047';
+    mx.beginPath(); mx.arc(pl.x, pl.y, pl.r + 10, 0, Math.PI * 2); mx.fill();
+  }
+  for (const ufo of spaceUFOs) {
+    mx.fillStyle = '#4ade80';
+    mx.beginPath(); mx.ellipse(ufo.x, ufo.y, 58, 22, 0, 0, Math.PI * 2); mx.fill();
   }
   mx.strokeStyle = th.bumper;
   for (const tw of traps) {
@@ -3570,6 +4089,83 @@ function stepPhysics(dt) {
   for (const jf of jellyFish) {
     if (jf.zapT > 0) jf.zapT = Math.max(0, jf.zapT - dt);
   }
+  // 복싱맵 스프링 펀치 · 신발 부스터 · 복싱 장갑 애니메이션 갱신
+  for (const sp of springPunches) {
+    if (sp.cd > 0) sp.cd = Math.max(0, sp.cd - dt);
+    if (sp.punchAnim > 0) {
+      sp.punchAnim = Math.max(0, sp.punchAnim - dt);
+      const prog = 1 - sp.punchAnim / 0.52;
+      if (prog < 0.16) {
+        sp.ext = prog / 0.16;
+      } else {
+        const t2 = (prog - 0.16) / 0.84;
+        // 띠용~ 감쇠 진동하며 복귀
+        sp.ext = Math.max(-0.18, Math.cos(t2 * Math.PI * 2.5) * Math.exp(-t2 * 2.8));
+      }
+    } else {
+      sp.ext *= Math.max(0, 1 - 10 * dt);
+    }
+  }
+  for (const sb of shoeBoosters) {
+    if (sb.bounce > 0) sb.bounce = Math.max(0, sb.bounce - dt);
+  }
+  for (const bg of boxingGloves) {
+    if (bg.punchT > 0) bg.punchT = Math.max(0, bg.punchT - dt);
+    if (bg.ringT > 0) bg.ringT = Math.max(0, bg.ringT - dt);
+  }
+  // 우주 대역전 맵: 웜홀 · 반중력 챔버 · 행성 · 순찰 UFO 갱신
+  for (const wh of spaceWormholes) {
+    if (wh.cd > 0) wh.cd = Math.max(0, wh.cd - dt);
+    if (wh.pulse > 0) wh.pulse = Math.max(0, wh.pulse - dt);
+  }
+  for (const gz of gravityZones) gz.timer += dt;
+  for (const pl of spacePlanets) {
+    if (pl.hitT > 0) pl.hitT = Math.max(0, pl.hitT - dt);
+  }
+  for (const ufo of spaceUFOs) {
+    if (ufo.state !== 'beam') {
+      ufo.x += ufo.vx * dt;
+      if (ufo.x < ufo.minX) { ufo.x = ufo.minX; ufo.vx = Math.abs(ufo.vx); }
+      if (ufo.x > ufo.maxX) { ufo.x = ufo.maxX; ufo.vx = -Math.abs(ufo.vx); }
+    }
+    if (ufo.state === 'cooldown') {
+      ufo.cd -= dt;
+      if (ufo.cd <= 0) { ufo.cd = 0; ufo.state = 'patrol'; }
+    } else if (ufo.state === 'beam') {
+      ufo.beamT -= dt;
+      const v = ufo.victim;
+      if (v && !v.finished && !v.swallowed) {
+        v.x += (ufo.x - v.x) * Math.min(1, 14 * dt);
+        v.y += (ufo.y + 42 - v.y) * Math.min(1, 10 * dt);
+        v.vx = 0; v.vy = 0;
+      }
+      if (ufo.beamT <= 0) {
+        if (v && !v.finished && !v.swallowed) {
+          v.ufoBy = null;
+          v.ufoCd = 2.6;
+          if (ufo.beamDir === 'down') {
+            v.x = Math.max(L + 40, Math.min(R - 40, ufo.x + (Math.random() - 0.5) * 50));
+            v.y = ufo.y + 58;
+            v.vx = (Math.random() - 0.5) * 440;
+            v.vy = 780;
+            burstParticles(v.x, v.y, '#4ade80', 14);
+            spawnFloatText(ufo.x, ufo.y + 62, '🛸 UFO 터보! ⬇️', '#4ade80');
+          } else {
+            v.x = Math.max(L + 40, Math.min(R - 40, ufo.x + (Math.random() - 0.5) * 60));
+            v.y = ufo.y - 44;
+            v.vx = (Math.random() < 0.5 ? -1 : 1) * (240 + Math.random() * 210);
+            v.vy = -660;
+            burstParticles(v.x, v.y, '#e879f9', 14);
+            spawnFloatText(ufo.x, ufo.y - 44, '🛸 UFO 납치! ⬆️', '#f472b6');
+          }
+          playWarpSound(ufo.beamDir === 'down');
+        }
+        ufo.victim = null;
+        ufo.state = 'cooldown';
+        ufo.cd = 1.05;
+      }
+    }
+  }
   for (const af of anglerFish) {
     if (af.state === 'cooldown') {
       af.cd -= dt;
@@ -3612,13 +4208,19 @@ function stepPhysics(dt) {
       }
     }
   }
-  // 유령 모드 잔상 기록 (프레임당 1회)
+  // 유령 모드 & 신발 부스터 잔상 기록 (프레임당 1회)
   for (const r of runners) {
     if (r.ghostT > 0 && !r.finished) {
       r.ghostTrail.push({ x: r.x, y: r.y });
       if (r.ghostTrail.length > 7) r.ghostTrail.shift();
     } else if (r.ghostTrail.length) {
       r.ghostTrail.length = 0;
+    }
+    if (r.shoeBoostT > 0 && !r.finished) {
+      r.boostTrail.push({ x: r.x, y: r.y });
+      if (r.boostTrail.length > 6) r.boostTrail.shift();
+    } else if (r.boostTrail.length) {
+      r.boostTrail.length = 0;
     }
   }
   for (const p of particles) {
@@ -3643,8 +4245,8 @@ function stepPhysics(dt) {
       if (r.finished || r.swallowed) continue;
       // 얼음 경직: 그 자리에 꽁꽁 얼어붙는다
       if (r.stunT > 0) { r.stunT -= sub; r.vx = 0; r.vy = 0; continue; }
-      // 아귀 입에 물려 있는 동안은 아귀가 위치를 이동시킨다
-      if (r.bittenBy) { continue; }
+      // 아귀 입 또는 UFO 트랙터 빔에 잡혀 있는 동안은 해당 장치가 이동시킨다
+      if (r.bittenBy || r.ufoBy) { continue; }
       // 해파리 전기충격: 찌릿! 짧게 감전됐다가 튕겨나간다
       if (r.shockT > 0) {
         r.shockT = Math.max(0, r.shockT - sub);
@@ -3664,6 +4266,32 @@ function stepPhysics(dt) {
       if (r.tubePassT > 0) r.tubePassT = Math.max(0, r.tubePassT - sub);
       if (r.shockCd > 0) r.shockCd = Math.max(0, r.shockCd - sub);
       if (r.anglerCd > 0) r.anglerCd = Math.max(0, r.anglerCd - sub);
+      if (r.shoeBoostT > 0) r.shoeBoostT = Math.max(0, r.shoeBoostT - sub);
+      if (r.shoeCd > 0) r.shoeCd = Math.max(0, r.shoeCd - sub);
+      if (r.gloveAuraT > 0) r.gloveAuraT = Math.max(0, r.gloveAuraT - sub);
+      if (r.gloveCd > 0) r.gloveCd = Math.max(0, r.gloveCd - sub);
+      if (r.iceSlideT > 0) r.iceSlideT = Math.max(0, r.iceSlideT - sub);
+      if (r.iceFxCd > 0) r.iceFxCd = Math.max(0, r.iceFxCd - sub);
+      if (r.punchCd > 0) r.punchCd = Math.max(0, r.punchCd - sub);
+      if (r.warpCd > 0) r.warpCd = Math.max(0, r.warpCd - sub);
+      if (r.ufoCd > 0) r.ufoCd = Math.max(0, r.ufoCd - sub);
+      if (r.warpGlowT > 0) r.warpGlowT = Math.max(0, r.warpGlowT - sub);
+      // 우주맵 반중력 챔버: 저중력 부유 ↔ 상승 기류로 선두·후발 합류 유도!
+      for (const gz of gravityZones) {
+        if (r.x >= gz.x && r.x <= gz.x + gz.w && r.y >= gz.y && r.y <= gz.y + gz.h) {
+          if (gz.lifting) {
+            gm *= -0.45;
+            r.vx *= 1 - 0.55 * sub;
+            r.vy *= 1 - 0.75 * sub;
+            r.vx += Math.sin(performance.now() * 0.004 + r.y * 0.02) * 180 * sub;
+          } else {
+            gm *= 0.38;
+            r.vx *= 1 - 0.45 * sub;
+            r.vy *= 1 - 0.45 * sub;
+          }
+          break;
+        }
+      }
       // 바다맵 전체 수중 부력·저항 (부드럽게 헤엄쳐 내려가는 물속 느낌)
       if (oceanZones.length && oceanZones.some(oz => r.y >= oz.y0 && r.y <= oz.y1)) {
         gm *= 0.84;
@@ -3787,9 +4415,55 @@ function stepPhysics(dt) {
         }
       }
 
-      const milkMult = r.milkBoostT > 0 ? 1.10 : 1.0;
+      // 복싱맵 신발 부스터 접촉 → 빨라져요! (3.2초 부스터 가속 + 즉각 대시)
+      for (const sb of shoeBoosters) {
+        if (Math.hypot(r.x - sb.x, r.y - sb.y) < r.r + sb.r) {
+          if (r.shoeCd <= 0) {
+            r.shoeBoostT = 3.2;
+            r.shoeCd = 1.4;
+            sb.bounce = 0.45;
+            r.vy = Math.max(r.vy + 220, 480);
+            r.vx *= 1.18;
+            playShoeBoost();
+            burstParticles(sb.x, sb.y, '#38bdf8', 10);
+            burstParticles(sb.x, sb.y, '#facc15', 8);
+            spawnFloatText(r.x, r.y - 28, '👟 부스터! 빨라져요!', '#f59e0b');
+          }
+          break;
+        }
+      }
+
+      // 복싱맵 복싱 장갑 접촉 → 주변 공들을 밀어내요! (즉시 충격파 + 3.2초 장갑 오라)
+      for (const bg of boxingGloves) {
+        if (Math.hypot(r.x - bg.x, r.y - bg.y) < r.r + bg.r) {
+          if (r.gloveCd <= 0) {
+            r.gloveAuraT = 3.2;
+            r.gloveCd = 1.6;
+            bg.punchT = 0.55;
+            bg.ringT = 0.55;
+            for (const o of runners) {
+              if (o === r || o.finished || o.swallowed) continue;
+              const dx = o.x - r.x, dy = o.y - r.y;
+              const d = Math.hypot(dx, dy);
+              if (d > 270 || d < 1) continue;
+              const p = 480 + (1 - d / 270) * 520;
+              o.vx += (dx / d) * p;
+              o.vy += (dy / d) * p - 150;
+            }
+            playGlovePush();
+            burstParticles(bg.x, bg.y, '#ef4444', 12);
+            burstParticles(bg.x, bg.y, '#60a5fa', 12);
+            spawnFloatText(r.x, r.y - 30, '🥊 주변 공 밀어내기!', '#ef4444');
+          }
+          break;
+        }
+      }
+
+      const speedMult = (r.milkBoostT > 0 ? 1.10 : 1.0)
+        * (r.shoeBoostT > 0 ? 1.28 : 1.0)
+        * (r.iceSlideT > 0 ? 1.12 : 1.0);
       const ghostGrav = r.ghostT > 0 ? 0.68 : 1.0;
-      r.vy += GRAVITY * gm * milkMult * ghostGrav * sub;
+      r.vy += GRAVITY * gm * speedMult * ghostGrav * sub;
       // 슬라임 속: 움직일 수는 있지만 아주 느리다
       for (const sl of slimes) {
         if (Math.hypot(r.x - sl.x, r.y - sl.y) < sl.r) {
@@ -3817,6 +4491,18 @@ function stepPhysics(dt) {
           const f = 1500 * (1 - d / 240);
           o.vx += (dx / d) * f * sub;
           o.vy += (dy / d) * f * sub;
+        }
+      }
+      // 복싱 장갑 오라: 장착한 동안 가까이 오는 주변 공들을 힘껏 밀어낸다!
+      if (r.gloveAuraT > 0) {
+        for (const o of runners) {
+          if (o === r || o.finished || o.swallowed) continue;
+          const dx = o.x - r.x, dy = o.y - r.y;
+          const d = Math.hypot(dx, dy);
+          if (d > 145 || d < 1) continue;
+          const f = 2100 * (1 - d / 145);
+          o.vx += (dx / d) * f * sub;
+          o.vy += (dy / d) * f * sub - 120 * sub;
         }
       }
 
@@ -3861,15 +4547,33 @@ function stepPhysics(dt) {
       // 유령 통과 중에는 둥실둥실 안정적인 속도로 장애물을 통과 (카메라로 또렷하게 감상!)
       if (ghosting && r.vy > 700) r.vy = 700;
       const speed = Math.hypot(r.vx, r.vy);
-      const maxSp = MAX_SPEED * milkMult;
+      const maxSp = MAX_SPEED * speedMult;
       if (speed > maxSp) { r.vx *= maxSp / speed; r.vy *= maxSp / speed; }
-      r.x += r.vx * sub * milkMult;
-      r.y += r.vy * sub * milkMult;
-      r.spin += (r.vx * 0.002 * milkMult);
+      r.x += r.vx * sub * speedMult;
+      r.y += r.vy * sub * speedMult;
+      r.spin += (r.vx * 0.002 * speedMult);
 
       for (const w of walls) {
         if (ghosting && !w.isBoundary) continue;
-        collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
+        const hitW = collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
+        // 복싱맵 빙판길: 닿으면 미끄덩~ 아주 빠르게 내리막으로 가속!
+        if (hitW && w.style === 'iceTrack') {
+          let sx = w.x2 - w.x1, sy = w.y2 - w.y1;
+          const sl = Math.hypot(sx, sy) || 1;
+          sx /= sl; sy /= sl;
+          if (sy < 0) { sx = -sx; sy = -sy; }
+          if (Math.abs(sx) > 0.12 && sy > 0.12) {
+            r.vx += sx * 36;
+            r.vy += sy * 36;
+            r.iceSlideT = 0.34;
+            if (r.iceFxCd <= 0) {
+              r.iceFxCd = 0.24;
+              playIceSlide();
+              burstParticles(r.x, r.y + r.r * 0.4, '#bae6fd', 4);
+              if (Math.random() < 0.25) spawnFloatText(r.x, r.y - 24, '❄️ 미끄덩!', '#0284c7');
+            }
+          }
+        }
       }
       if (!gateOpen) for (const w of gateWalls) collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
       if (!ghosting) {
@@ -3988,6 +4692,115 @@ function stepPhysics(dt) {
         for (const cr of corals) {
           if (Math.abs(r.y - cr.y) > 220 * cr.scale) continue;
           for (const seg of cr.segs) collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, seg.t);
+        }
+        // 우주맵 웜홀 워프 (앞지르기 지름길 / 선두 시간역행 함정)
+        if (r.warpCd <= 0) {
+          for (const wh of spaceWormholes) {
+            if (wh.cd > 0) continue;
+            if (Math.hypot(r.x - wh.x, r.y - wh.y) < r.r + wh.r) {
+              const ox = r.x, oy = r.y;
+              r.x = Math.max(L + r.r + 8, Math.min(R - r.r - 8, wh.tx + (Math.random() - 0.5) * 32));
+              r.y = wh.ty;
+              r.warpCd = 1.85;
+              r.warpGlowT = 1.25;
+              wh.pulse = 0.65;
+              if (wh.kind === 'boost') {
+                r.vx = (Math.random() - 0.5) * 320;
+                r.vy = Math.max(460, Math.abs(r.vy) * 0.85);
+                wh.cd = 0.25;
+                playWarpSound(true);
+                burstParticles(ox, oy, '#22d3ee', 12);
+                burstParticles(r.x, r.y, '#facc15', 14);
+                spawnFloatText(r.x, r.y - 30, '🌀 워프 대역전! ⬇️', '#22d3ee');
+              } else {
+                r.vx = (Math.random() - 0.5) * 380;
+                r.vy = -160;
+                wh.cd = 2.4;
+                playWarpSound(false);
+                burstParticles(ox, oy, '#f43f5e', 14);
+                burstParticles(r.x, r.y, '#e879f9', 14);
+                spawnFloatText(r.x, r.y - 30, '🌀 시간역행! ⬆️', '#f472b6');
+              }
+              break;
+            }
+          }
+        }
+        // 우주맵 행성 슬링샷 (궤도 중력 휘어짐 + 통통 튕김!)
+        for (const pl of spacePlanets) {
+          const dx = pl.x - r.x, dy = pl.y - r.y;
+          const d = Math.hypot(dx, dy);
+          if (d < pl.r + 125 && d > pl.r + r.r) {
+            const pull = 520 * (1 - d / (pl.r + 125));
+            r.vx += (dx / d) * pull * sub;
+            r.vy += (dy / d) * pull * 0.45 * sub;
+          }
+          if (d < pl.r + r.r + 8 && collideCircle(r, pl.x, pl.y, pl.r, 1.18, 0, true)) {
+            pl.hitT = 0.28;
+            if (Math.abs(r.x - pl.x) < 12 && r.y < pl.y) r.vx += (Math.random() < 0.5 ? -1 : 1) * 160;
+            playPlanetBounce();
+            burstParticles(r.x, r.y, '#a5f3fc', 5);
+          }
+        }
+        // 우주맵 순찰 UFO 트랙터 빔 (선두는 납치 확률↑, 후발은 터보 확률↑ → 역전 극대화!)
+        if (r.ufoCd <= 0) {
+          for (const ufo of spaceUFOs) {
+            if (ufo.state !== 'patrol') continue;
+            if (Math.abs(r.x - ufo.x) < ufo.beamW && r.y > ufo.y + 18 && r.y < ufo.y + ufo.beamH) {
+              const act = runners.filter(o => !o.finished && !o.swallowed);
+              const ahead = act.filter(o => o.y > r.y).length;
+              const rankFrac = ahead / Math.max(1, act.length - 1);
+              const upProb = rankFrac < 0.35 ? 0.68 : 0.28;
+              ufo.state = 'beam';
+              ufo.beamT = 0.42;
+              ufo.beamDir = Math.random() < upProb ? 'up' : 'down';
+              ufo.victim = r;
+              r.ufoBy = ufo;
+              r.vx = 0; r.vy = 0;
+              playUfoBeam();
+              burstParticles(r.x, r.y, '#4ade80', 10);
+              break;
+            }
+          }
+        }
+        if (r.ufoBy) continue;
+        // 복싱맵 스프링 펀치: 다가오면 띠용~ 펀치로 공을 힘껏 튕겨낸다!
+        for (const sp of springPunches) {
+          if (Math.abs(r.y - sp.y) > sp.fistR + r.r + 50) continue;
+          const relX = (r.x - sp.x) * sp.side;
+          if (sp.cd <= 0 && r.punchCd <= 0 && relX > 8 && relX < sp.maxExtend + sp.fistR + 26 && Math.abs(r.y - sp.y) < sp.fistR + r.r + 28) {
+            sp.punchAnim = 0.52;
+            sp.cd = 0.95;
+            sp.ext = 1.0;
+            const punchTipX = sp.x + sp.side * sp.maxExtend;
+            for (const o of runners) {
+              if (o.finished || o.swallowed) continue;
+              const oRel = (o.x - sp.x) * sp.side;
+              if (oRel > 0 && oRel < sp.maxExtend + sp.fistR + 40 && Math.abs(o.y - sp.y) < sp.fistR + o.r + 40) {
+                const pushOut = sp.maxExtend + sp.fistR + o.r + 6;
+                if (oRel < pushOut) o.x = Math.max(L + o.r, Math.min(R - o.r, sp.x + sp.side * pushOut));
+                o.vx = sp.side * (780 + Math.random() * 240);
+                o.vy = -40 + Math.random() * 120;
+                o.punchCd = 0.85;
+                o.spin += sp.side * 4;
+              }
+            }
+            playSpringPunch();
+            burstParticles(punchTipX, sp.y, '#ef4444', 12);
+            burstParticles(punchTipX, sp.y, '#facc15', 8);
+            spawnFloatText(punchTipX + sp.side * 24, sp.y - 36, '띠용~ 🥊', '#dc2626');
+            continue;
+          }
+          const fx = sp.fistX();
+          if (collideCircle(r, fx, sp.y, sp.fistR, 1.05, 0, true)) {
+            r.vx += sp.side * 240;
+            if (r.y <= sp.y) r.vy += 45;
+            beepBounce(340);
+          }
+          if (collideSegment(r, sp.x, sp.y, fx, sp.y, sp.fistR * 0.78)) {
+            // 용수철 위/아래에 끼지 않게 바깥쪽·아래로 밀어낸다
+            r.vx += sp.side * 240;
+            r.vy += 50;
+          }
         }
         // 바다맵 물결 미역 경사로 충돌
         for (const sw of seaweeds) {
@@ -4563,6 +5376,10 @@ function drawBackground(viewH) {
   }
   // 바다맵 전체 수중 배경 (햇살 빛줄기 · 보글보글 기포 · 헤엄치는 작은 물고기)
   if (oceanZones.length) drawOceanBg(viewH);
+  // 복싱맵 링 로프 · 스포트라이트 배경
+  if (boxingZones.length) drawBoxingBg(viewH);
+  // 우주 대역전 맵 별빛 · 성운 · 유성우 배경
+  if (spaceZones.length) drawSpaceBg(viewH);
   // 신답 꿈길 맵: 마스코트 + 교육비전 배너
   if (sdActive) {
     for (const m of mascots) {
@@ -4741,12 +5558,17 @@ function drawMap() {
 
   ctx.lineCap = 'round';
   for (const w of walls) {
+    if (w.style === 'iceTrack') {
+      drawIceTrackWall(w, now);
+      continue;
+    }
     let outer = th.wallOuter, inner = th.wallInner, stripe = null;
     if (w.style === 'ghost')       { outer = '#4c1d95'; inner = '#c4b5fd'; }
     else if (w.style === 'waterSlide') { outer = '#0369a1'; inner = '#7dd3fc'; }
     else if (w.style === 'milkWhite')  { outer = '#94a3b8'; inner = '#ffffff'; }
     else if (w.style === 'milkBlue')   { outer = '#1d4ed8'; inner = '#60a5fa'; stripe = 'rgba(255,255,255,0.72)'; }
     else if (w.style === 'milkGreen')  { outer = '#14532d'; inner = '#22c55e'; stripe = 'rgba(187,247,208,0.48)'; }
+    else if (w.style === 'spaceRail')  { outer = '#1e1b4b'; inner = '#6366f1'; stripe = 'rgba(56,189,248,0.88)'; }
     ctx.strokeStyle = outer;
     ctx.lineWidth = w.t + 6;
     ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
@@ -4774,6 +5596,15 @@ function drawMap() {
   for (const sw of seaweeds) drawSeaweedRamp(sw, now);
   for (const af of anglerFish) drawAnglerFish(af, now);
   for (const jf of jellyFish) drawJellyFish(jf, now);
+  // 복싱맵 스프링 펀치 · 신발 부스터 · 복싱 장갑
+  for (const sb of shoeBoosters) drawShoeBooster(sb, now);
+  for (const bg of boxingGloves) drawBoxingGloveItem(bg, now);
+  for (const sp of springPunches) drawSpringPunch(sp, now);
+  // 우주 대역전 맵: 반중력 챔버 · 웜홀 · 슬링샷 행성 · 순찰 UFO
+  for (const gz of gravityZones) drawGravityZone(gz, now);
+  for (const wh of spaceWormholes) drawSpaceWormhole(wh, now);
+  for (const pl of spacePlanets) drawSpacePlanet(pl, now);
+  for (const ufo of spaceUFOs) drawSpaceUFO(ufo, now);
   // 사라지는 바닥
   for (const tw of traps) {
     const p = tw.timer % tw.period;
@@ -5995,6 +6826,699 @@ function drawJellyFish(jf, now) {
   ctx.restore();
 }
 
+// ==========================================================
+//  복싱맵 전용 벡터 렌더링 (링 배경 · 빙판길 · 스프링 펀치 · 신발 부스터 · 복싱 장갑)
+// ==========================================================
+
+// 복싱맵 링 로프 & 스포트라이트 배경
+function drawBoxingBg(viewH) {
+  const now = performance.now() / 1000;
+  ctx.save();
+  for (const bz of boxingZones) {
+    if (bz.y1 < camY - 120 || bz.y0 > camY + viewH + 120) continue;
+    const topY = Math.max(bz.y0, camY - 80);
+    const botY = Math.min(bz.y1, camY + viewH + 80);
+    // 은은한 경기장 스포트라이트
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    for (let i = 0; i < 3; i++) {
+      const rx = 180 + i * 270 + Math.sin(now * 0.5 + i * 2) * 20;
+      ctx.beginPath();
+      ctx.moveTo(rx - 40, topY); ctx.lineTo(rx + 40, topY);
+      ctx.lineTo(rx + 120, botY); ctx.lineTo(rx - 120, botY);
+      ctx.closePath(); ctx.fill();
+    }
+    // 링 로프 3단 세트 (빨강 · 하양 · 파랑)
+    const firstBand = Math.floor(Math.max(bz.y0 + 180, topY) / 640) * 640;
+    for (let ry = firstBand; ry < botY + 120; ry += 640) {
+      if (ry < bz.y0 + 100 || ry > bz.y1 - 80) continue;
+      const ropeCols = ['rgba(239,68,68,0.22)', 'rgba(148,163,184,0.24)', 'rgba(59,130,246,0.22)'];
+      ropeCols.forEach((col, idx) => {
+        const y = ry + idx * 34;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(L, y);
+        ctx.quadraticCurveTo(WORLD_W / 2, y + 10, R, y);
+        ctx.stroke();
+      });
+      // 좌우 링 코너 쿠션 (빨강 코너 / 파랑 코너)
+      ctx.fillStyle = 'rgba(239,68,68,0.20)';
+      ctx.fillRect(L + 2, ry - 10, 14, 92);
+      ctx.fillStyle = 'rgba(59,130,246,0.20)';
+      ctx.fillRect(R - 16, ry - 10, 14, 92);
+    }
+  }
+  ctx.restore();
+}
+
+// 복싱맵 빙판길 (도안 그대로: 위쪽 반짝이는 하늘색 얼음 + 아래쪽 선명한 노란색 받침!)
+function drawIceTrackWall(w, now) {
+  const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
+  const len = Math.hypot(dx, dy);
+  if (len < 1) return;
+  // 위쪽을 향하는 법선 (nx, ny)
+  let nx = -dy / len, ny = dx / len;
+  if (ny > 0) { nx = -nx; ny = -ny; }
+  const half = w.t * 0.5;
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  // 1) 전체 어두운 테두리
+  ctx.strokeStyle = '#1e3a5f';
+  ctx.lineWidth = w.t + 7;
+  ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
+
+  // 2) 아래쪽 절반: 노란색 띠 (도안의 노란색 하단!)
+  ctx.strokeStyle = '#facc15';
+  ctx.lineWidth = half + 3;
+  ctx.beginPath();
+  ctx.moveTo(w.x1 - nx * (half * 0.48), w.y1 - ny * (half * 0.48));
+  ctx.lineTo(w.x2 - nx * (half * 0.48), w.y2 - ny * (half * 0.48));
+  ctx.stroke();
+
+  // 노란색 아래쪽 밝은 포인트
+  ctx.strokeStyle = '#fef08a';
+  ctx.lineWidth = Math.max(3, half * 0.32);
+  ctx.beginPath();
+  ctx.moveTo(w.x1 - nx * (half * 0.28), w.y1 - ny * (half * 0.28));
+  ctx.lineTo(w.x2 - nx * (half * 0.28), w.y2 - ny * (half * 0.28));
+  ctx.stroke();
+
+  // 3) 위쪽 절반: 미끄러운 하늘색 얼음 띠 (도안의 파란 빙판!)
+  ctx.strokeStyle = '#7dd3fc';
+  ctx.lineWidth = half + 3;
+  ctx.beginPath();
+  ctx.moveTo(w.x1 + nx * (half * 0.48), w.y1 + ny * (half * 0.48));
+  ctx.lineTo(w.x2 + nx * (half * 0.48), w.y2 + ny * (half * 0.48));
+  ctx.stroke();
+
+  // 얼음 표면 하얀 반짝 하이라이트
+  ctx.strokeStyle = '#f0f9ff';
+  ctx.lineWidth = Math.max(3, half * 0.34);
+  ctx.beginPath();
+  ctx.moveTo(w.x1 + nx * (half * 0.72), w.y1 + ny * (half * 0.72));
+  ctx.lineTo(w.x2 + nx * (half * 0.72), w.y2 + ny * (half * 0.72));
+  ctx.stroke();
+
+  // 4) 대각선 얼음 광택 무늬 & 반짝이는 눈꽃 별
+  const ux = dx / len, uy = dy / len;
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+  ctx.lineWidth = 2.6;
+  const step = 64;
+  for (let d = 34; d < len - 28; d += step) {
+    const px = w.x1 + ux * d + nx * (half * 0.45);
+    const py = w.y1 + uy * d + ny * (half * 0.45);
+    ctx.beginPath();
+    ctx.moveTo(px - ux * 10 + nx * 4, py - uy * 10 + ny * 4);
+    ctx.lineTo(px + ux * 10 - nx * 4, py + uy * 10 - ny * 4);
+    ctx.stroke();
+    // 은은하게 반짝이는 얼음 결정
+    const tw = 0.35 + 0.65 * Math.abs(Math.sin(now * 3.2 + d * 0.05));
+    if (tw > 0.65) {
+      const sx = px + nx * 10, sy = py + ny * 10;
+      ctx.fillStyle = `rgba(255,255,255,${tw.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+// 복싱맵 스프링 펀치 (벽에 붙은 꼬불꼬불 용수철 + 빨간 복싱 주먹!)
+function drawSpringPunch(sp, now) {
+  const fx = sp.fistX(), fy = sp.y;
+  const side = sp.side;
+  const fistR = sp.fistR;
+  const springEndX = fx - side * (fistR * 0.72);
+  const span = Math.abs(springEndX - sp.x);
+
+  ctx.save();
+  // 1) 벽 고정 금속 브래킷
+  ctx.fillStyle = '#334155';
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3;
+  const bx = side === 1 ? sp.x - 4 : sp.x - 14;
+  ctx.beginPath();
+  ctx.roundRect(bx, fy - 32, 18, 64, 5);
+  ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#94a3b8';
+  ctx.beginPath();
+  ctx.arc(bx + 9, fy - 20, 3.2, 0, Math.PI * 2);
+  ctx.arc(bx + 9, fy + 20, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 2) 꼬불꼬불 용수철 코일 (도안의 동글동글 스프링 모양!)
+  const coils = 4.5;
+  const ampY = Math.max(15, 25 - sp.ext * 7);
+  const loopBack = Math.max(8, 15 - sp.ext * 5);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // 코일 그림자/외곽
+  const drawCoilPath = () => {
+    ctx.beginPath();
+    const steps = 64;
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps;
+      const ang = f * Math.PI * 2 * coils;
+      const env = Math.sin(Math.min(1, f * 6) * Math.PI * 0.5) * Math.sin(Math.min(1, (1 - f) * 6) * Math.PI * 0.5);
+      const px = sp.x + side * (f * span - Math.sin(ang) * loopBack * env);
+      const py = fy + Math.cos(ang) * ampY * env;
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+  };
+  drawCoilPath();
+  ctx.strokeStyle = '#1e293b';
+  ctx.lineWidth = 7.5;
+  ctx.stroke();
+  drawCoilPath();
+  ctx.strokeStyle = '#94a3b8';
+  ctx.lineWidth = 3.2;
+  ctx.stroke();
+
+  // 3) 펀치 발사 순간 임팩트 라인 ("= 💥")
+  if (sp.punchAnim > 0.16) {
+    const a = Math.min(1, (sp.punchAnim - 0.16) / 0.36);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    const ix = fx + side * (fistR + 12);
+    for (const dy of [-16, 0, 16]) {
+      ctx.beginPath();
+      ctx.moveTo(ix, fy + dy * 0.8);
+      ctx.lineTo(ix + side * (22 + (dy === 0 ? 10 : 0)), fy + dy * 1.35);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 4) 빨간 복싱 주먹 (도안의 붉은 쥔 주먹 디테일!)
+  ctx.save();
+  ctx.translate(fx, fy);
+  if (side < 0) ctx.scale(-1, 1);
+  const idleBob = sp.punchAnim <= 0 ? Math.sin(now * 3.4 + sp.phase) * 2.2 : 0;
+  ctx.translate(idleBob, 0);
+
+  // 손목 흰 테이프 커프
+  ctx.fillStyle = '#f8fafc';
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.roundRect(-fistR * 1.05, -fistR * 0.56, fistR * 0.44, fistR * 1.12, 6);
+  ctx.fill(); ctx.stroke();
+
+  // 주먹 본체 (입체 빨강 그라데이션)
+  const fg = ctx.createRadialGradient(-4, -10, 4, 4, 0, fistR * 1.1);
+  fg.addColorStop(0, '#f87171');
+  fg.addColorStop(0.55, '#dc2626');
+  fg.addColorStop(1, '#991b1b');
+  ctx.fillStyle = fg;
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(-fistR * 0.68, -fistR * 0.88, fistR * 1.62, fistR * 1.76, [14, 22, 22, 14]);
+  ctx.fill(); ctx.stroke();
+
+  // 말린 손가락 마디 4개 (도안처럼 또렷한 가로 마디!)
+  ctx.fillStyle = '#ef4444';
+  ctx.strokeStyle = '#7f1d1d';
+  ctx.lineWidth = 2.6;
+  const fYs = [-fistR * 0.58, -fistR * 0.20, fistR * 0.18, fistR * 0.56];
+  for (let i = 0; i < 4; i++) {
+    ctx.beginPath();
+    ctx.ellipse(fistR * 0.52, fYs[i], fistR * 0.44, fistR * 0.22, 0, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  }
+  // 위쪽 감싼 엄지
+  ctx.fillStyle = '#dc2626';
+  ctx.beginPath();
+  ctx.ellipse(fistR * 0.04, -fistR * 0.66, fistR * 0.46, fistR * 0.25, -0.18, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // 광택 하이라이트
+  ctx.fillStyle = 'rgba(255,255,255,0.34)';
+  ctx.beginPath();
+  ctx.ellipse(-fistR * 0.14, -fistR * 0.24, fistR * 0.24, fistR * 0.46, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.restore();
+  ctx.restore();
+}
+
+// 복싱맵 신발 부스터 (도안의 복싱화 한 쌍 + 속도 부스트 링!)
+function drawShoeBooster(sb, now) {
+  ctx.save();
+  ctx.translate(sb.x, sb.y + Math.sin(now * 3.6 + sb.phase) * 4);
+  const pop = sb.bounce > 0 ? 1 + Math.sin((sb.bounce / 0.45) * Math.PI) * 0.24 : 1;
+  ctx.scale(pop, pop);
+
+  // 부드러운 부스터 오라 링
+  const glowR = sb.r + 6 + Math.sin(now * 5 + sb.phase) * 3;
+  const g = ctx.createRadialGradient(0, 0, sb.r * 0.2, 0, 0, glowR);
+  g.addColorStop(0, 'rgba(250,204,21,0.36)');
+  g.addColorStop(0.65, 'rgba(56,189,248,0.22)');
+  g.addColorStop(1, 'rgba(56,189,248,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, glowR, 0, Math.PI * 2); ctx.fill();
+
+  ctx.strokeStyle = 'rgba(245,158,11,0.55)';
+  ctx.lineWidth = 2.8;
+  ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.arc(0, 0, sb.r * 0.92, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 도안의 발랄한 복싱 부츠 2짝 (왼발·오른발 번갈아 뛰는 애니메이션!)
+  const drawBoot = (ox, oy, rot, stepShift) => {
+    ctx.save();
+    ctx.translate(ox, oy + stepShift);
+    ctx.rotate(rot);
+    // 발목 통 + 발등 실루엣
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.moveTo(-7, -20);
+    ctx.lineTo(9, -20);
+    ctx.lineTo(10, 4);
+    ctx.quadraticCurveTo(10, 14, -4, 15);
+    ctx.lineTo(-17, 15);
+    ctx.quadraticCurveTo(-24, 14, -22, 5);
+    ctx.quadraticCurveTo(-19, -2, -8, -2);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    // 밑창 노랑/하늘 부스터 라인 + 격자 무늬 (도안의 체크무늬 앞코!)
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-20, 11, 28, 4.5);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 1.6;
+    ctx.strokeRect(-20, 11, 28, 4.5);
+
+    // 앞코 체크(격자) 패턴
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-17, 2); ctx.lineTo(-17, 11);
+    ctx.moveTo(-11, 1); ctx.lineTo(-11, 11);
+    ctx.moveTo(-5, 1);  ctx.lineTo(-5, 11);
+    ctx.moveTo(-21, 6); ctx.lineTo(-3, 6);
+    ctx.stroke();
+
+    // 신발끈 포인트
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-6, -13); ctx.lineTo(6, -13);
+    ctx.moveTo(-6, -7);  ctx.lineTo(6, -7);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  const runSwing = Math.sin(now * 6.5 + sb.phase) * 3.5;
+  drawBoot(-14, 0, -0.14, runSwing);
+  drawBoot(18, 2, -0.62, -runSwing);
+
+  // 아래쪽 속도 화살표 (≫)
+  ctx.fillStyle = '#f59e0b';
+  ctx.font = '900 14px sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('⚡ UP!', 0, sb.r * 0.72);
+  ctx.restore();
+}
+
+// 복싱맵 복싱 장갑 한 쌍 (도안 그대로: 왼쪽 빨간 장갑 + 오른쪽 하늘색 장갑!)
+function drawBoxingGloveItem(bg, now) {
+  ctx.save();
+  ctx.translate(bg.x, bg.y + Math.sin(now * 3.2 + bg.phase) * 4);
+
+  // 닿았을 때 퍼져 나가는 밀어내기 충격파 링!
+  if (bg.ringT > 0) {
+    const p = 1 - bg.ringT / 0.55;
+    ctx.save();
+    ctx.globalAlpha = (1 - p) * 0.8;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 6 * (1 - p) + 1.5;
+    ctx.beginPath(); ctx.arc(0, 0, bg.r + p * 185, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = '#60a5fa';
+    ctx.lineWidth = 4 * (1 - p) + 1;
+    ctx.beginPath(); ctx.arc(0, 0, bg.r * 0.75 + p * 140, 0, Math.PI * 2); ctx.stroke();
+    ctx.restore();
+  }
+
+  // 배경 부드러운 스파링 링
+  const aura = ctx.createRadialGradient(0, 0, 8, 0, 0, bg.r + 8);
+  aura.addColorStop(0, 'rgba(255,255,255,0.75)');
+  aura.addColorStop(0.65, 'rgba(239,68,68,0.14)');
+  aura.addColorStop(1, 'rgba(96,165,250,0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath(); ctx.arc(0, 0, bg.r + 8, 0, Math.PI * 2); ctx.fill();
+
+  const punchPop = bg.punchT > 0 ? Math.sin((bg.punchT / 0.55) * Math.PI) * 10 : 0;
+  const jab = Math.sin(now * 5.2 + bg.phase) * 4;
+
+  const drawSingleGlove = (ox, oy, rot, mainCol, darkCol, lightCol, flipX) => {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(rot);
+    if (flipX) ctx.scale(-1, 1);
+
+    // 손목 커프
+    ctx.fillStyle = '#f8fafc';
+    ctx.strokeStyle = darkCol;
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.roundRect(-10, 6, 20, 15, 4);
+    ctx.fill(); ctx.stroke();
+
+    // 복싱 글러브 본체 (도안의 둥글둥글 주먹 모양!)
+    ctx.fillStyle = mainCol;
+    ctx.strokeStyle = darkCol;
+    ctx.lineWidth = 2.8;
+    ctx.beginPath();
+    ctx.roundRect(-17, -18, 34, 27, [13, 13, 9, 9]);
+    ctx.fill(); ctx.stroke();
+
+    // 손가락 봉긋 라인 3개
+    ctx.strokeStyle = darkCol;
+    ctx.lineWidth = 2;
+    for (const fx of [-7, 0, 7]) {
+      ctx.beginPath();
+      ctx.moveTo(fx, -18);
+      ctx.lineTo(fx, -8);
+      ctx.stroke();
+    }
+    // 옆 엄지
+    ctx.fillStyle = mainCol;
+    ctx.beginPath();
+    ctx.ellipse(15, -2, 6.5, 9, 0.25, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+
+    // 광택
+    ctx.fillStyle = lightCol;
+    ctx.beginPath();
+    ctx.ellipse(-6, -9, 5, 3, -0.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  // 왼쪽 빨간 장갑 + 오른쪽 하늘색 장갑 (도안 배색!)
+  drawSingleGlove(-19 - punchPop * 0.5, 2 - jab, -0.22, '#dc2626', '#7f1d1d', 'rgba(255,255,255,0.4)', false);
+  drawSingleGlove(19 + punchPop * 0.5, 2 + jab, 0.22, '#60a5fa', '#1e40af', 'rgba(255,255,255,0.48)', true);
+  ctx.restore();
+}
+
+// ==========================================================
+//  우주 대역전 맵 전용 벡터 렌더링 (성운·별빛 · 반중력 챔버 · 웜홀 · 행성 · UFO)
+// ==========================================================
+
+// 우주 성운 · 반짝이는 별빛 · 유성우 배경
+function drawSpaceBg(viewH) {
+  const now = performance.now() / 1000;
+  ctx.save();
+  for (const sz of spaceZones) {
+    if (sz.y1 < camY - 140 || sz.y0 > camY + viewH + 140) continue;
+    const topY = Math.max(sz.y0, camY - 100);
+    const botY = Math.min(sz.y1, camY + viewH + 100);
+    // 은은한 성운 구름 (보라 · 시안 · 마젠타)
+    const firstNeb = Math.floor(topY / 680) * 680;
+    for (let ny = firstNeb; ny < botY + 340; ny += 680) {
+      const idx = Math.abs(Math.round(ny / 680));
+      const nx = 170 + ((idx * 317) % (WORLD_W - 340));
+      const ng = ctx.createRadialGradient(nx, ny, 20, nx, ny, 260);
+      const col = idx % 3 === 0 ? 'rgba(56,189,248,0.12)' : idx % 3 === 1 ? 'rgba(192,132,252,0.14)' : 'rgba(244,114,182,0.10)';
+      ng.addColorStop(0, col);
+      ng.addColorStop(1, 'rgba(9,11,36,0)');
+      ctx.fillStyle = ng;
+      ctx.beginPath(); ctx.arc(nx, ny, 260, 0, Math.PI * 2); ctx.fill();
+    }
+    // 반짝이는 별밭 (결정적 배치)
+    const firstStarRow = Math.floor(topY / 85) * 85;
+    for (let sy = firstStarRow; sy < botY + 85; sy += 85) {
+      const seed = Math.abs(Math.round(sy / 85));
+      for (let k = 0; k < 5; k++) {
+        const h = (seed * 197 + k * 431) % 997;
+        const sx = 52 + (h / 997) * (WORLD_W - 104);
+        const ssy = sy + ((h * 13) % 75);
+        const tw = 0.28 + 0.72 * Math.abs(Math.sin(now * (1.8 + (k % 3) * 0.9) + h));
+        const sr = (k === 0 ? 2.6 : 1.5);
+        ctx.fillStyle = k === 0 ? `rgba(186,230,253,${tw.toFixed(2)})` : `rgba(255,255,255,${tw.toFixed(2)})`;
+        ctx.beginPath(); ctx.arc(sx, ssy, sr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // 간헐적 유성 (별똥별)
+    const meteorT = (now * 0.55) % 1;
+    const my = topY + ((Math.floor(now * 0.55) * 439) % Math.max(300, Math.floor(botY - topY)));
+    const mx = 120 + meteorT * 660;
+    ctx.strokeStyle = `rgba(224,242,254,${(Math.sin(meteorT * Math.PI) * 0.65).toFixed(2)})`;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(mx, my + meteorT * 180);
+    ctx.lineTo(mx - 62, my + meteorT * 180 - 24);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// 반중력 합류 챔버
+function drawGravityZone(gz, now) {
+  const lift = gz.lifting;
+  ctx.save();
+  const bg = ctx.createLinearGradient(gz.x, gz.y, gz.x, gz.y + gz.h);
+  if (lift) {
+    bg.addColorStop(0, 'rgba(232,121,249,0.22)');
+    bg.addColorStop(0.5, 'rgba(139,92,246,0.16)');
+    bg.addColorStop(1, 'rgba(232,121,249,0.26)');
+  } else {
+    bg.addColorStop(0, 'rgba(56,189,248,0.14)');
+    bg.addColorStop(0.5, 'rgba(99,102,241,0.12)');
+    bg.addColorStop(1, 'rgba(56,189,248,0.14)');
+  }
+  ctx.fillStyle = bg;
+  ctx.strokeStyle = lift ? 'rgba(232,121,249,0.75)' : 'rgba(56,189,248,0.5)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([12, 8]);
+  ctx.beginPath();
+  ctx.roundRect(gz.x, gz.y, gz.w, gz.h, 18);
+  ctx.fill(); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 흐르는 상승/부유 화살표 표시
+  ctx.fillStyle = lift ? 'rgba(245,208,254,0.65)' : 'rgba(186,230,253,0.42)';
+  ctx.font = '800 20px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const cols = Math.max(2, Math.floor(gz.w / 180));
+  for (let c = 0; c < cols; c++) {
+    const cx = gz.x + (c + 0.5) * (gz.w / cols);
+    for (let r = 0; r < 3; r++) {
+      const shift = lift ? -((now * 110 + r * 140) % (gz.h - 60)) : Math.sin(now * 2 + r + c) * 14;
+      const cy = lift ? (gz.y + gz.h - 30 + shift) : (gz.y + 80 + r * ((gz.h - 140) / 2) + shift);
+      ctx.fillText(lift ? '▲ 반중력' : '✦ 저중력', cx, cy);
+    }
+  }
+  ctx.restore();
+}
+
+// 웜홀 워프 포털 (입구 + 출구 링 + 점선 경로)
+function drawSpaceWormhole(wh, now) {
+  const isBoost = wh.kind === 'boost';
+  const mainCol = isBoost ? '#22d3ee' : '#f43f5e';
+  const accentCol = isBoost ? '#facc15' : '#e879f9';
+  const ready = wh.cd <= 0;
+
+  ctx.save();
+  // 입구→출구 워프 연결 점선 (은은하게 목적지 안내)
+  ctx.strokeStyle = isBoost ? 'rgba(34,211,238,0.22)' : 'rgba(244,63,94,0.18)';
+  ctx.lineWidth = 3;
+  ctx.setLineDash([8, 12]);
+  ctx.beginPath(); ctx.moveTo(wh.x, wh.y); ctx.lineTo(wh.tx, wh.ty); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // 출구 링 (작은 착지 포털)
+  ctx.save();
+  ctx.translate(wh.tx, wh.ty);
+  ctx.strokeStyle = accentCol;
+  ctx.globalAlpha = 0.6;
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 18 + Math.sin(now * 4 + wh.phase) * 3, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = isBoost ? 'rgba(250,204,21,0.2)' : 'rgba(232,121,249,0.2)';
+  ctx.fill();
+  ctx.restore();
+
+  // 입구 소용돌이 포털 본체
+  ctx.translate(wh.x, wh.y);
+  const scale = wh.pulse > 0 ? 1 + Math.sin((wh.pulse / 0.65) * Math.PI) * 0.25 : 1;
+  ctx.scale(scale, scale);
+  ctx.globalAlpha = ready ? 1 : 0.42;
+
+  const grd = ctx.createRadialGradient(0, 0, 4, 0, 0, wh.r + 12);
+  grd.addColorStop(0, '#ffffff');
+  grd.addColorStop(0.32, mainCol);
+  grd.addColorStop(0.72, accentCol);
+  grd.addColorStop(1, 'rgba(9,11,36,0)');
+  ctx.fillStyle = grd;
+  ctx.beginPath(); ctx.arc(0, 0, wh.r + 12, 0, Math.PI * 2); ctx.fill();
+
+  // 회전하는 나선 팔 3개
+  ctx.save();
+  ctx.rotate(now * (isBoost ? 3.8 : -3.4) + wh.phase);
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 2.8;
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    ctx.rotate((Math.PI * 2) / 3);
+    ctx.beginPath();
+    ctx.arc(0, 0, wh.r * 0.65, 0, Math.PI * 0.72);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 중앙 라벨 (워프! / 역행!)
+  ctx.fillStyle = '#090b24';
+  ctx.beginPath(); ctx.arc(0, 0, wh.r * 0.42, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '900 13px "Pretendard Variable", Pretendard, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(isBoost ? '워프▼' : '역행▲', 0, 1);
+  ctx.restore();
+}
+
+// 슬링샷 행성 (토성 · 화성 · 해왕성 · 목성)
+function drawSpacePlanet(pl, now) {
+  ctx.save();
+  ctx.translate(pl.x, pl.y);
+  const pop = pl.hitT > 0 ? 1 + Math.sin((pl.hitT / 0.28) * Math.PI) * 0.16 : 1;
+  ctx.scale(pop, pop);
+
+  // 은은한 궤도 중력장 링
+  ctx.strokeStyle = 'rgba(165,243,252,0.18)';
+  ctx.lineWidth = 2;
+  ctx.setLineDash([6, 8]);
+  ctx.beginPath(); ctx.arc(0, 0, pl.r + 24, 0, Math.PI * 2); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const pal = {
+    saturn:  ['#fef08a', '#f59e0b', '#92400e', '#fde68a'],
+    mars:    ['#fda4af', '#f43f5e', '#881337', '#fecdd3'],
+    neptune: ['#bae6fd', '#0284c7', '#1e3a8a', '#7dd3fc'],
+    jupiter: ['#fed7aa', '#ea580c', '#7c2d12', '#fde68a'],
+  }[pl.kind] || ['#e0f2fe', '#38bdf8', '#1e3a8a', '#bae6fd'];
+
+  // 토성·목성 뒤쪽 고리
+  if (pl.kind === 'saturn' || pl.kind === 'neptune') {
+    ctx.save();
+    ctx.rotate(-0.32);
+    ctx.strokeStyle = pal[3];
+    ctx.lineWidth = 7;
+    ctx.globalAlpha = 0.72;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pl.r * 1.65, pl.r * 0.42, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 행성 본체
+  const g = ctx.createRadialGradient(-pl.r * 0.35, -pl.r * 0.35, pl.r * 0.12, 0, 0, pl.r);
+  g.addColorStop(0, pal[0]);
+  g.addColorStop(0.55, pal[1]);
+  g.addColorStop(1, pal[2]);
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(0, 0, pl.r, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+
+  // 행성 줄무늬 / 분화구 디테일
+  ctx.save();
+  ctx.beginPath(); ctx.arc(0, 0, pl.r - 1, 0, Math.PI * 2); ctx.clip();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(-pl.r, -pl.r * 0.34, pl.r * 2, pl.r * 0.2);
+  ctx.fillRect(-pl.r, pl.r * 0.12, pl.r * 2, pl.r * 0.16);
+  ctx.restore();
+
+  // 앞쪽 고리 (입체감!)
+  if (pl.kind === 'saturn' || pl.kind === 'neptune') {
+    ctx.save();
+    ctx.rotate(-0.32);
+    ctx.strokeStyle = pal[3];
+    ctx.lineWidth = 7;
+    ctx.globalAlpha = 0.88;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, pl.r * 1.65, pl.r * 0.42, 0, 0, Math.PI);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+// 순찰 UFO + 초록 트랙터 빔
+function drawSpaceUFO(ufo, now) {
+  const bob = Math.sin(now * 4 + ufo.phase) * 5;
+  ctx.save();
+  ctx.translate(ufo.x, ufo.y + bob);
+
+  // 아래로 뻗는 트랙터 빔 (순찰·납치 중에만 환하게)
+  if (ufo.state !== 'cooldown') {
+    const beamA = ufo.state === 'beam' ? 0.52 : 0.24;
+    const bg = ctx.createLinearGradient(0, 14, 0, ufo.beamH);
+    bg.addColorStop(0, `rgba(74,222,128,${beamA})`);
+    bg.addColorStop(1, 'rgba(74,222,128,0.02)');
+    ctx.fillStyle = bg;
+    ctx.beginPath();
+    ctx.moveTo(-22, 14);
+    ctx.lineTo(22, 14);
+    ctx.lineTo(ufo.beamW + 12, ufo.beamH);
+    ctx.lineTo(-(ufo.beamW + 12), ufo.beamH);
+    ctx.closePath();
+    ctx.fill();
+    // 빔 안쪽 파동 고리
+    ctx.strokeStyle = `rgba(134,239,172,${(beamA + 0.15).toFixed(2)})`;
+    ctx.lineWidth = 2;
+    for (let i = 0; i < 3; i++) {
+      const f = ((now * 1.1 + i / 3) % 1);
+      const y = 26 + f * (ufo.beamH - 36);
+      const hw = 18 + f * ufo.beamW;
+      ctx.beginPath(); ctx.ellipse(0, y, hw, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    }
+  }
+
+  // 유리 돔 (외계인 실루엣 살짝!)
+  const dg = ctx.createRadialGradient(-8, -18, 4, 0, -10, 30);
+  dg.addColorStop(0, '#e0f2fe');
+  dg.addColorStop(0.6, '#38bdf8');
+  dg.addColorStop(1, '#1d4ed8');
+  ctx.fillStyle = dg;
+  ctx.strokeStyle = '#bae6fd';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(0, -4, 24, Math.PI, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // 원반 몸체
+  const sg = ctx.createLinearGradient(0, -10, 0, 18);
+  sg.addColorStop(0, '#e2e8f0');
+  sg.addColorStop(0.5, '#94a3b8');
+  sg.addColorStop(1, '#334155');
+  ctx.fillStyle = sg;
+  ctx.strokeStyle = '#0f172a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.ellipse(0, 4, 48, 15, 0, 0, Math.PI * 2);
+  ctx.fill(); ctx.stroke();
+
+  // 반짝이는 네온 라이트 5개
+  const cols = ['#4ade80', '#facc15', '#38bdf8', '#f472b6', '#4ade80'];
+  for (let i = 0; i < 5; i++) {
+    const lx = -32 + i * 16;
+    const on = Math.floor(now * 6 + i) % 2 === 0;
+    ctx.fillStyle = on ? cols[i] : 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.arc(lx, 5, 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
 // 전경 레이어: 구슬 위에 그려지는 튜브 앞쪽 테두리 · 깊은 풀 수면 오버레이 · 팝업 텍스트
 function drawMapForeground() {
   const now = performance.now() / 1000;
@@ -6039,6 +7563,60 @@ function drawRunners() {
     const isGhost = r.ghostT > 0;
     const isMilk = r.milkBoostT > 0;
     const isShocked = r.shockT > 0;
+    const isShoeBoost = r.shoeBoostT > 0;
+    const isGloveAura = r.gloveAuraT > 0;
+    const isWarpGlow = r.warpGlowT > 0;
+
+    // 웜홀 워프 네온 잔광
+    if (isWarpGlow) {
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 10, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(34,211,238,${Math.min(0.9, r.warpGlowT).toFixed(2)})`;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+    }
+
+    // 신발 부스터 잔상 & 황금 가속 오라
+    if (isShoeBoost) {
+      for (let i = 0; i < r.boostTrail.length; i++) {
+        const pt = r.boostTrail[i];
+        const f = (i + 1) / (r.boostTrail.length + 1);
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, dr * (0.45 + f * 0.42), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(250,204,21,${(f * 0.34).toFixed(2)})`;
+        ctx.fill();
+      }
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 8, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(245,158,11,0.9)';
+      ctx.lineWidth = 3.5;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 13, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(56,189,248,0.65)';
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    // 복싱 장갑 오라 (주변 공을 밀어내는 빨강·파랑 펀치 링!)
+    if (isGloveAura) {
+      const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.014);
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 12 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(239,68,68,0.62)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(r.x, r.y, dr + 18 + pulse * 6, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(96,165,250,0.48)';
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+      // 양옆에서 톡톡 펀치하는 미니 빨강/파랑 장갑
+      const j = Math.sin(performance.now() * 0.018) * 5;
+      ctx.fillStyle = '#ef4444'; ctx.strokeStyle = '#7f1d1d'; ctx.lineWidth = 1.8;
+      ctx.beginPath(); ctx.arc(r.x - dr - 9 - j, r.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#60a5fa'; ctx.strokeStyle = '#1e40af';
+      ctx.beginPath(); ctx.arc(r.x + dr + 9 + j, r.y, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    }
 
     // 해파리 전기충격 찌릿! 오라 + 지직거리는 번개
     if (isShocked) {
@@ -6186,6 +7764,10 @@ function drawRunners() {
       const gtxt = `👻 ${r.ghostT.toFixed(1)}s`;
       ctx.strokeText(gtxt, r.x, r.y - dr - 18);
       ctx.fillText(gtxt, r.x, r.y - dr - 18);
+    } else if (isGloveAura || isShoeBoost) {
+      ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
+      ctx.textBaseline = 'middle';
+      ctx.fillText(isGloveAura && isShoeBoost ? '🥊👟' : isGloveAura ? '🥊' : '👟', r.x, r.y - dr - 16);
     } else if (isMilk) {
       ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
       ctx.textBaseline = 'middle';
