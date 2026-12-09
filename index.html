@@ -1802,7 +1802,6 @@ let corals = [], seaweeds = [], anglerFish = [], jellyFish = [];
 let oceanZones = [], oceanFish = [], oceanBubbles = [];
 let springPunches = [], shoeBoosters = [], boxingGloves = [], boxingZones = [];
 let spaceWormholes = [], gravityZones = [], spaceUFOs = [], spacePlanets = [], spaceZones = [];
-let koreanZones = [];   // 국어맵 원고지·은행잎 배경 영역
 let gateWalls = [], gateOpen = false;
 let finishY = 5000;
 let particles = [];   // 월드 좌표 파티클 (블록 깨질 때)
@@ -2079,10 +2078,6 @@ const SD_KW = {
   '생각키움':     '#b8860b',   // 생각 키움 독서활동 프로젝트 (노랑 박스)
   '꿈키움':       '#d6336c',   // 꿈 키움 문화·예술·진로 프로젝트 (분홍 박스)
   '신답초교':     '#1f7a5a',   // 학교 이름 (교표 초록 계열)
-  // 국어맵 낱말 (감 주황 · 하늘 파랑 · 책 빨강)
-  '가나다라':     '#ea580c',
-  '낱말':         '#2563eb',
-  '이야기':       '#dc2626',
 };
 // 교육비전 키워드를 화면 가로에 맞춰 강조색 블록으로 깐다 (구슬이 부딪혀 깨는 관문)
 // 한글이 뭉치지 않게 고해상도 글리프 + 글자 사이 넉넉한 간격으로 큼직하게 배치
@@ -2724,120 +2719,6 @@ function secSpaceFinale(y) {
   return y + 1180;
 }
 
-// ── 국어맵: 벽돌 담장 경사로 · 감나무 가지와 통통 감 범퍼 · 엎어 둔 책 쐐기 · 펼친 책 바람개비 · 돌계단 · 한글 낱말 깨기! ──
-// 통통 튀는 감 (범퍼)
-function addPersimmon(x, y, r = 22) {
-  const p = new Peg(x, y, r, true);
-  p.skin = 'persimmon';
-  pegs.push(p);
-}
-// 벽에서 안쪽으로 비스듬히 내려오는 감나무 가지 + 가지 끝 너머에 매달린 감 2개
-function addPersimmonBranch(side, y, len) {
-  const x0 = side > 0 ? L : R;
-  const tipX = x0 + side * len, tipY = y + 46;
-  walls.push(new Wall(x0, y, tipX, tipY, 13, 'branch'));
-  addPersimmon(tipX + side * 38, tipY + 66);
-  addPersimmon(tipX + side * 150, tipY + 128, 20);
-}
-// 엎어 둔 책(∧ 모양 쐐기) — 꼭대기 책등 범퍼로 걸림 방지
-function addTentBook(cx, topY, halfW, h, cover) {
-  for (const s of [-1, 1]) {
-    const w = new Wall(cx, topY, cx + s * halfW, topY + h, 14, 'book');
-    w.cover = cover;
-    walls.push(w);
-  }
-  const spine = new Peg(cx, topY - 1, 10);
-  spine.skin = 'spine'; spine.cover = cover;
-  pegs.push(spine);
-}
-// 펼친 책 바람개비 (가운데 한글 글자)
-function addBookSpinner(cx, cy, len, omega, arms, hub, cover) {
-  const sp = new Spinner(cx, cy, len, omega, arms, 14, 2);
-  sp.skin = 'book'; sp.hub = hub; sp.cover = cover;
-  spinners.push(sp);
-}
-// 돌계단: dir 1이면 왼쪽 위 → 오른쪽 아래로 내려간다 (디딤판은 살짝 기울여 저절로 굴러 내려감)
-function addStairs(x0, y0, dir, steps, stepW, stepH) {
-  for (let i = 0; i < steps; i++) {
-    const sx = x0 + dir * stepW * i, sy = y0 + stepH * i;
-    const ex = sx + dir * stepW;
-    walls.push(new Wall(sx, sy, ex, sy + 12, 12, 'stair'));
-    if (i < steps - 1) walls.push(new Wall(ex, sy + 12, ex, sy + stepH, 8, 'stair'));
-  }
-  return y0 + stepH * steps;
-}
-
-function secGukeoGate(y) {
-  // 1구간: 벽돌 담장 입구 + 엎어 둔 파란 책 + 감나무 가지
-  walls.push(new Wall(L, y + 40, 355, y + 210, 16, 'brick'));
-  walls.push(new Wall(R, y + 40, 545, y + 210, 16, 'brick'));
-  addTentBook(450, y + 300, 125, 72, '#2563eb');
-  addPersimmonBranch(1, y + 470, 200);
-  addPersimmonBranch(-1, y + 600, 200);
-  for (const px of [190, 450, 710]) addPersimmon(px, y + 900);
-  for (const px of [320, 580]) pegs.push(new Peg(px, y + 1020, 14));
-  return y + 1110;
-}
-
-function secGukeoPersimmon(y) {
-  // 2구간: 감나무 숲 — 양쪽 가지 + 가운데 '가' 책 바람개비 + 감 다이아몬드
-  addPersimmonBranch(1, y + 50, 250);
-  addPersimmonBranch(-1, y + 300, 250);
-  addBookSpinner(450, y + 680, 135, 2.1, 2, '가', '#ea580c');
-  for (const px of [175, 725]) addPersimmon(px, y + 700, 24);
-  addPersimmon(310, y + 900); addPersimmon(590, y + 900);
-  addPersimmon(450, y + 1030, 24);
-  addPersimmonBranch(1, y + 1130, 190);
-  addPersimmonBranch(-1, y + 1130, 190);
-  return y + 1400;
-}
-
-function secGukeoStairs(y) {
-  // 3구간: 책방 돌계단 — 오른쪽으로 7칸 내려갔다가, 왼쪽으로 7칸 다시 내려온다
-  let yy = addStairs(L, y + 70, 1, 7, 100, 56);
-  yy = addStairs(R, yy + 90, -1, 7, 100, 56);
-  // 계단 끝(왼쪽)에서 내려온 구슬을 가운데로 모아 주는 벽돌 경사로 + 통통 감
-  walls.push(new Wall(L, yy + 60, 560, yy + 220, 16, 'brick'));
-  addPersimmon(700, yy + 290);
-  return yy + 380;
-}
-
-function secGukeoBooks(y) {
-  // 4구간: 책장 바람개비 — '나'·'다' 책 쌍둥이 + 엎어 둔 빨간 책 + 3날개 '라' 책
-  addBookSpinner(250, y + 180, 120, 2.2, 2, '나', '#7c3aed');
-  addBookSpinner(650, y + 180, 120, -2.2, 2, '다', '#0891b2');
-  addTentBook(450, y + 360, 140, 80, '#dc2626');
-  addBookSpinner(450, y + 640, 150, 1.8, 3, '라', '#b45309');
-  addTentBook(230, y + 860, 105, 62, '#2563eb');
-  addTentBook(670, y + 860, 105, 62, '#16a34a');
-  for (const px of [140, 450, 760]) addPersimmon(px, y + 1040);
-  return y + 1150;
-}
-
-function secGukeoAlley(y) {
-  // 5구간: 벽돌 골목 지그재그 + 골목 끝마다 통통 감
-  walls.push(new Wall(L, y + 40, 600, y + 230, 16, 'brick'));
-  addPersimmon(745, y + 270);
-  walls.push(new Wall(R, y + 330, 300, y + 520, 16, 'brick'));
-  addPersimmon(155, y + 560);
-  walls.push(new Wall(L, y + 620, 600, y + 810, 16, 'brick'));
-  addPersimmon(745, y + 880);
-  pegs.push(new Peg(450, y + 900, 14));
-  return y + 980;
-}
-
-function secGukeoFinale(y) {
-  // 6구간: 마지막 감나무 + 엎어 둔 책 3권 + '한' '글' 책 바람개비
-  addPersimmonBranch(1, y + 40, 200);
-  addPersimmonBranch(-1, y + 40, 200);
-  addTentBook(450, y + 330, 120, 70, '#ea580c');
-  addBookSpinner(230, y + 560, 115, 2.3, 2, '한', '#2563eb');
-  addBookSpinner(670, y + 560, 115, -2.3, 2, '글', '#dc2626');
-  addTentBook(450, y + 760, 100, 60, '#7c3aed');
-  for (const px of [180, 720]) addPersimmon(px, y + 860);
-  return y + 980;
-}
-
 // ==========================================================
 //  맵 목록
 // ==========================================================
@@ -2873,11 +2754,6 @@ const MAPS = [
     secs: ['st_boxing1', 'st_boxing2', 'st_boxing3', 'st_boxing4', 'st_boxing6', 'st_boxing7', 'st_boxing5'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, boxing: true,
     bg: { top: '#f1f5f9', bottom: '#dbeafe', deco: ['🥊','❄️','👟','💥','🏆'] } },
-  // ★ 국어맵: 국어 교과서 표지 컨셉 — 벽돌 책방 담장 · 감나무 · 돌계단 · 펼친 책 · 한글 낱말 깨기
-  { id: 'gukeo', name: '국어맵', emoji: '📖',
-    secs: ['gk_gate', 'kw:가나다라', 'gk_persimmon', 'gk_stairs', 'kw:낱말', 'gk_books', 'gk_alley', 'kw:이야기', 'gk_finale'],
-    finish: 'center', noHoles: true, noPads: true, lightItems: true, korean: true,
-    bg: { top: '#8fb4f2', bottom: '#fbeed6', deco: ['🍂','📚','✏️','🍁','🔖'], cloud: true } },
   // ★ 오리지널 역전 특화 우주 맵: 웜홀 워프 · 반중력 합류 챔버 · 순찰 UFO · 행성 슬링샷 · 움직이는 도킹문
   { id: 'space_comeback', name: '우주 대역전', emoji: '🚀',
     secs: ['sp_launch', 'sp_antigrav', 'sp_airlock', 'sp_wormhole', 'sp_meteor', 'sp_overtake', 'sp_finale'],
@@ -2974,12 +2850,6 @@ function runSection(key, y, schoolName) {
     case 'sp_meteor': return secSpaceMeteorBelt(y);
     case 'sp_overtake': return secSpaceOvertake(y);
     case 'sp_finale': return secSpaceFinale(y);
-    case 'gk_gate': return secGukeoGate(y);
-    case 'gk_persimmon': return secGukeoPersimmon(y);
-    case 'gk_stairs': return secGukeoStairs(y);
-    case 'gk_books': return secGukeoBooks(y);
-    case 'gk_alley': return secGukeoAlley(y);
-    case 'gk_finale': return secGukeoFinale(y);
     default: return secPegs(y, 3);
   }
 }
@@ -3197,7 +3067,6 @@ function buildMap(mapDef, previewOnly) {
   oceanZones = []; oceanFish = []; oceanBubbles = [];
   springPunches = []; shoeBoosters = []; boxingGloves = []; boxingZones = [];
   spaceWormholes = []; gravityZones = []; spaceUFOs = []; spacePlanets = []; spaceZones = [];
-  koreanZones = [];
   // 🍄 커지기 규칙 — 버섯숲·분열 연구소 맵은 최대 46 (워터파크는 튜브 구멍 통과를 위해 24로 제한)
   growMax = mapDef.growMaxCap || ((mapDef.mushroom || mapDef.cloneLab) ? 46 : 34);
   growFactor = (mapDef.mushroom || mapDef.cloneLab) ? 1.22 : 1.35;
@@ -3243,7 +3112,6 @@ function buildMap(mapDef, previewOnly) {
       if (d.ocean) oceanZones.push({ y0: z0, y1: y });
       if (d.boxing) boxingZones.push({ y0: z0, y1: y });
       if (d.space) spaceZones.push({ y0: z0, y1: y });
-      if (d.korean) koreanZones.push({ y0: z0, y1: y });
     });
   } else {
     let secs = mapDef.secs;
@@ -3517,10 +3385,6 @@ function buildMap(mapDef, previewOnly) {
   if (mapDef.space && !mapDef.chain) {
     spaceZones.push({ y0: -500, y1: finishY + 400 });
   }
-  // 국어맵 원고지 · 은행잎 배경 영역 준비
-  if (mapDef.korean && !mapDef.chain) {
-    koreanZones.push({ y0: -500, y1: finishY + 400 });
-  }
   if (oceanZones.length) {
     const fishPalette = ['#fde047', '#fb923c', '#f472b6', '#a5f3fc', '#60a5fa', '#34d399'];
     for (const oz of oceanZones) {
@@ -3739,10 +3603,6 @@ function renderMinimap() {
       : w.style === 'waterSlide' ? '#0284c7'
       : w.style === 'iceTrack' ? '#38bdf8'
       : w.style === 'spaceRail' ? '#38bdf8'
-      : w.style === 'brick' ? '#c2410c'
-      : w.style === 'branch' ? '#7a4e2d'
-      : w.style === 'stair' ? '#a8805a'
-      : w.style === 'book' ? (w.cover || '#2563eb')
       : th.wallOuter;
     mx.lineWidth = Math.max(34, w.t * 2.2);
     mx.beginPath(); mx.moveTo(w.x1, w.y1); mx.lineTo(w.x2, w.y2); mx.stroke();
@@ -4760,9 +4620,7 @@ function stepPhysics(dt) {
           beep(300, 0.12, 'square', 0.12, 0.06);
           break;
         }
-        for (const p of pegs) {
-          if (collideCircle(r, p.x, p.y, p.r, p.bouncy) && p.skin === 'persimmon') p.hitT = performance.now() / 1000;
-        }
+        for (const p of pegs) collideCircle(r, p.x, p.y, p.r, p.bouncy);
         for (const s of spinners) {
           for (const seg of s.segments()) {
             const relX = r.x - s.cx, relY = r.y - s.cy;
@@ -5522,8 +5380,6 @@ function drawBackground(viewH) {
   if (boxingZones.length) drawBoxingBg(viewH);
   // 우주 대역전 맵 별빛 · 성운 · 유성우 배경
   if (spaceZones.length) drawSpaceBg(viewH);
-  // 국어맵 원고지 칸 · 떨어지는 은행잎 배경
-  if (koreanZones.length) drawKoreanBg(viewH);
   // 신답 꿈길 맵: 마스코트 + 교육비전 배너
   if (sdActive) {
     for (const m of mascots) {
@@ -5706,10 +5562,6 @@ function drawMap() {
       drawIceTrackWall(w, now);
       continue;
     }
-    if (w.style === 'brick' || w.style === 'branch' || w.style === 'stair' || w.style === 'book') {
-      drawKoreanWall(w);
-      continue;
-    }
     let outer = th.wallOuter, inner = th.wallInner, stripe = null;
     if (w.style === 'ghost')       { outer = '#4c1d95'; inner = '#c4b5fd'; }
     else if (w.style === 'waterSlide') { outer = '#0369a1'; inner = '#7dd3fc'; }
@@ -5806,7 +5658,6 @@ function drawMap() {
     ctx.fillText('▼', g.x, g.y - 26 - Math.abs(Math.sin(performance.now() / 300)) * 8);
   }
   for (const p of pegs) {
-    if (p.skin) { drawKoreanPeg(p, now); continue; }
     ctx.beginPath();
     ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
     if (theme === '3d' || theme === 'marble') {
@@ -5829,7 +5680,6 @@ function drawMap() {
     }
   }
   for (const s of spinners) {
-    if (s.skin === 'book') { drawBookSpinner(s); continue; }
     for (const seg of s.segments()) {
       ctx.strokeStyle = th.spinner;
       ctx.lineWidth = s.t;
@@ -7017,207 +6867,6 @@ function drawBoxingBg(viewH) {
       ctx.fillStyle = 'rgba(59,130,246,0.20)';
       ctx.fillRect(R - 16, ry - 10, 14, 92);
     }
-  }
-  ctx.restore();
-}
-
-// ── 국어맵 그리기: 원고지 배경 · 은행잎 · 벽돌 담장 · 감나무 가지 · 돌계단 · 엎어 둔 책 · 감 · 책 바람개비 ──
-function drawKoreanBg(viewH) {
-  const now = performance.now() / 1000;
-  ctx.save();
-  // 원고지 칸 (칸 40px + 줄 사이 여백 14px)
-  const cell = 40, rowH = 54;
-  const cols = Math.floor((R - L - 20) / cell);
-  const x0 = (WORLD_W - cols * cell) / 2;
-  ctx.strokeStyle = 'rgba(220,38,38,0.13)';
-  ctx.lineWidth = 1.2;
-  for (const kz of koreanZones) {
-    if (kz.y1 < camY - 120 || kz.y0 > camY + viewH + 120) continue;
-    const topY = Math.max(kz.y0, camY - 80);
-    const botY = Math.min(kz.y1, camY + viewH + 80);
-    ctx.beginPath();
-    for (let ry = Math.floor(topY / rowH) * rowH; ry < botY; ry += rowH) {
-      ctx.rect(x0, ry, cols * cell, cell);
-      for (let c = 1; c < cols; c++) { ctx.moveTo(x0 + c * cell, ry); ctx.lineTo(x0 + c * cell, ry + cell); }
-    }
-    ctx.stroke();
-  }
-  // 살랑살랑 떨어지는 은행잎 (화면 기준)
-  const span = viewH + 160;
-  for (let i = 0; i < 14; i++) {
-    const yy = camY - 80 + ((i * 271 + now * (38 + (i % 4) * 14)) % span);
-    if (!koreanZones.some(z => yy >= z.y0 && yy <= z.y1)) continue;
-    const xx = L + ((i * 157) % (R - L)) + Math.sin(now * 0.9 + i) * 28;
-    drawGinkgoLeaf(xx, yy, 11 + (i % 3) * 3, Math.sin(now * 1.3 + i * 1.7) * 0.9, i % 3 === 0 ? '#f59e0b' : '#facc15');
-  }
-  ctx.restore();
-}
-
-function drawGinkgoLeaf(x, y, s, rot, col) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(rot);
-  ctx.globalAlpha = 0.78;
-  ctx.fillStyle = col;
-  ctx.beginPath();
-  ctx.moveTo(0, s * 0.35);
-  ctx.lineTo(-s * 0.95, -s * 0.45);
-  ctx.quadraticCurveTo(-s * 0.6, -s * 1.05, -s * 0.08, -s * 0.85);
-  ctx.lineTo(0, -s * 0.62);   // 가운데 갈라진 홈
-  ctx.lineTo(s * 0.08, -s * 0.85);
-  ctx.quadraticCurveTo(s * 0.6, -s * 1.05, s * 0.95, -s * 0.45);
-  ctx.closePath();
-  ctx.fill();
-  ctx.strokeStyle = '#a16207';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath(); ctx.moveTo(0, s * 0.35); ctx.lineTo(0, s * 0.95); ctx.stroke();
-  ctx.restore();
-}
-
-function drawKoreanWall(w) {
-  const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
-  const len = Math.hypot(dx, dy);
-  if (len < 1) return;
-  const ux = dx / len, uy = dy / len;
-  // 위쪽을 향하는 법선
-  let nx = -uy, ny = ux;
-  if (ny > 0) { nx = -nx; ny = -ny; }
-  const line = (col, wd) => {
-    ctx.strokeStyle = col; ctx.lineWidth = wd;
-    ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
-  };
-  ctx.save();
-  ctx.lineCap = 'round';
-  if (w.style === 'brick') {
-    // 붉은 벽돌 담장: 가운데 가로 줄눈 + 위·아래 엇갈린 세로 줄눈
-    line('#7c2d12', w.t + 6);
-    line('#c2410c', w.t);
-    ctx.strokeStyle = 'rgba(254,243,199,0.8)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
-    const half = w.t / 2;
-    ctx.beginPath();
-    for (let d = 12, k = 0; d < len - 6; d += 13, k++) {
-      const off = k % 2 ? half : -half;
-      const px = w.x1 + ux * d, py = w.y1 + uy * d;
-      ctx.moveTo(px, py); ctx.lineTo(px + nx * off, py + ny * off);
-    }
-    ctx.stroke();
-  } else if (w.style === 'branch') {
-    // 감나무 가지 + 위쪽에 돋은 잎
-    line('#3f2a1a', w.t + 5);
-    line('#7a4e2d', w.t);
-    for (let d = 34, k = 0; d < len - 16; d += 62, k++) {
-      const px = w.x1 + ux * d + nx * (w.t / 2 + 8), py = w.y1 + uy * d + ny * (w.t / 2 + 8);
-      ctx.save();
-      ctx.translate(px, py);
-      ctx.rotate(Math.atan2(ny, nx) + (k % 2 ? 0.7 : -0.7));
-      ctx.fillStyle = '#65a30d';
-      ctx.beginPath(); ctx.ellipse(6, 0, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(236,252,203,0.8)'; ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(-6, 0); ctx.lineTo(17, 0); ctx.stroke();
-      ctx.restore();
-    }
-  } else if (w.style === 'stair') {
-    // 책방 앞 돌계단 (나무 테두리 + 크림색 디딤판)
-    line('#8b5e34', w.t + 5);
-    line('#f3e6c8', w.t);
-  } else if (w.style === 'book') {
-    // 엎어 둔 책: 바깥은 표지, 안쪽은 종이 + 종이 결
-    const cover = w.cover || '#2563eb';
-    line(cover, w.t + 7);
-    line('#fffaf0', w.t - 3);
-    ctx.strokeStyle = 'rgba(148,163,184,0.75)';
-    ctx.lineWidth = 1;
-    for (const o of [-2.5, 2.5]) {
-      ctx.beginPath();
-      ctx.moveTo(w.x1 + nx * o + ux * 10, w.y1 + ny * o + uy * 10);
-      ctx.lineTo(w.x2 + nx * o, w.y2 + ny * o);
-      ctx.stroke();
-    }
-  }
-  ctx.restore();
-}
-
-function drawKoreanPeg(p, now) {
-  if (p.skin === 'spine') {
-    // 엎어 둔 책의 책등
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-    ctx.fillStyle = p.cover || '#2563eb';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(253,224,71,0.9)';
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.55, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-    return;
-  }
-  // 통통 감: 맞으면 말랑하게 출렁인다
-  const r = p.r;
-  const hit = p.hitT ? Math.max(0, 1 - (now - p.hitT) / 0.4) : 0;
-  const sq = 1 + Math.sin(hit * Math.PI * 3) * 0.14 * hit;
-  ctx.save();
-  ctx.translate(p.x, p.y);
-  // 꼭지 줄기 + 잎 하나
-  ctx.strokeStyle = '#5b3a1e';
-  ctx.lineWidth = 3;
-  ctx.lineCap = 'round';
-  ctx.beginPath(); ctx.moveTo(0, -r * 0.8); ctx.lineTo(2, -r - 12); ctx.stroke();
-  ctx.save();
-  ctx.translate(2, -r - 10);
-  ctx.rotate(-0.5);
-  ctx.fillStyle = '#65a30d';
-  ctx.beginPath(); ctx.ellipse(12, 0, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  ctx.scale(sq, 1 / sq);
-  const g = ctx.createRadialGradient(-r * 0.35, -r * 0.35, r * 0.1, 0, 0, r * 1.05);
-  g.addColorStop(0, '#fdba74');
-  g.addColorStop(0.55, '#f97316');
-  g.addColorStop(1, '#c2410c');
-  ctx.fillStyle = g;
-  ctx.beginPath(); ctx.ellipse(0, 0, r * 1.06, r * 0.94, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#9a3412';
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  // 네 잎 꽃받침
-  ctx.fillStyle = '#4d7c0f';
-  for (let k = 0; k < 4; k++) {
-    const a = -Math.PI / 2 + (k - 1.5) * 0.75;
-    ctx.beginPath();
-    ctx.ellipse(Math.cos(a) * r * 0.32, -r * 0.62 + Math.sin(a) * r * 0.12, r * 0.3, r * 0.12, a, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // 반짝 하이라이트
-  ctx.fillStyle = 'rgba(255,255,255,0.45)';
-  ctx.beginPath(); ctx.ellipse(-r * 0.4, -r * 0.25, r * 0.22, r * 0.13, -0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-}
-
-function drawBookSpinner(s) {
-  const cover = s.cover || '#2563eb';
-  ctx.save();
-  ctx.lineCap = 'round';
-  for (const seg of s.segments()) {
-    // 표지 → 종이 → 가운데 접힌 선
-    ctx.strokeStyle = cover; ctx.lineWidth = s.t + 6;
-    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
-    ctx.strokeStyle = '#fffaf0'; ctx.lineWidth = s.t - 2;
-    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
-    ctx.strokeStyle = 'rgba(100,116,139,0.55)'; ctx.lineWidth = 1.2;
-    ctx.beginPath(); ctx.moveTo(seg.x1, seg.y1); ctx.lineTo(seg.x2, seg.y2); ctx.stroke();
-  }
-  // 가운데 한글 글자 (돌지 않고 늘 똑바로)
-  ctx.beginPath();
-  ctx.arc(s.cx, s.cy, 19, 0, Math.PI * 2);
-  ctx.fillStyle = '#fffaf0';
-  ctx.fill();
-  ctx.strokeStyle = cover;
-  ctx.lineWidth = 4;
-  ctx.stroke();
-  if (s.hub) {
-    ctx.fillStyle = cover;
-    ctx.font = '800 22px "Pretendard Variable", Pretendard, sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(s.hub, s.cx, s.cy + 1);
   }
   ctx.restore();
 }
