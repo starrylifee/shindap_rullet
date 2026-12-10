@@ -109,13 +109,13 @@
     padding: 0.25em; margin-bottom: 0.9em;
     background: rgba(0,0,0,0.3); border-radius: 0.75em;
   }
-  .tab-btn {
+  .tab-btn, .map-tab {
     flex: 1; border: 0; border-radius: 0.55em; background: transparent;
     padding: 0.5em 0.4em; font-family: inherit; font-size: 1em; font-weight: 600; color: #9aa3b2;
     cursor: pointer; transition: background .15s, color .15s;
   }
-  .tab-btn:hover { color: #e8eaf0; }
-  .tab-btn.active { background: rgba(255,255,255,0.1); color: #fff; }
+  .tab-btn:hover, .map-tab:hover { color: #e8eaf0; }
+  .tab-btn.active, .map-tab.active { background: rgba(255,255,255,0.1); color: #fff; }
   .tab-count { margin-left: 0.3em; color: #aab4ff; font-weight: 700; }
   .tab-pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
   .tab-pane.active { display: flex; }
@@ -169,6 +169,15 @@
   .opt-btn.active { border-color: #5b6cff; background: rgba(91,108,255,0.16); color: #aab4ff; }
   #setupScreen .opt-btn { height: 2.5em; padding: 0 1.1em; font-size: 1em; border-radius: 0.65em; }
 
+  /* 맵 테마 탭: 탭이 많아 글자 길이만큼 자리를 나눈다. 좁으면 옆으로 민다 */
+  #mapTabs { margin-bottom: 0.7em; overflow-x: auto; scrollbar-width: none; }
+  #mapTabs::-webkit-scrollbar { display: none; }
+  .map-tab { flex: 1 1 auto; white-space: nowrap; padding-left: 0.7em; padding-right: 0.7em; }
+  /* 지금 고른 맵이 들어 있는 탭에는 점을 찍는다 */
+  .map-tab.has-sel::after {
+    content: ''; display: inline-block; width: 0.42em; height: 0.42em; margin-left: 0.45em;
+    border-radius: 50%; background: #818cf8; vertical-align: 0.12em;
+  }
   /* 맵 고르기 칸: 타일이 넘치면 칸 안에서만 스크롤 */
   .map-grid {
     flex: 1; min-height: 0; overflow-y: auto;
@@ -176,6 +185,8 @@
     grid-template-columns: repeat(auto-fill, minmax(9.2em, 1fr));
     grid-auto-rows: minmax(5.3em, 1fr);
   }
+  /* 테마 탭: 타일이 몇 개뿐이라 칸 높이만큼 늘이지 않고 위에서부터 채운다 */
+  .map-grid.grouped { align-content: start; grid-auto-rows: minmax(5.3em, 7.2em); }
   .map-btn {
     position: relative;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em;
@@ -585,6 +596,7 @@
           <button class="small-btn" id="openEditorBtn">맵 편집기</button>
         </div>
       </div>
+      <div class="tabs" id="mapTabs"></div>
       <div class="map-grid" id="mapGrid"></div>
     </section>
 
@@ -816,6 +828,7 @@ let speedMult = 1;
 let mapChoice = 'random';
 let chainMode = false;   // 이어달리기: 맵 2~3개를 한 코스로 연결
 let mapChain = [];       // 이어달리기로 고른 맵 id 순서
+let mapTab = 'all';      // 맵 고르기 칸에서 열어 둔 탭: all(전체) | 테마 id | custom(내 맵)
 let teamSize = 5;
 let seatCols = 5;
 let showChars = true;
@@ -853,6 +866,7 @@ function T() { return THEMES[theme] || THEMES.flat; }
   if (s.mapChoice) mapChoice = s.mapChoice;
   if (typeof s.chainMode === 'boolean') chainMode = s.chainMode;
   if (Array.isArray(s.mapChain)) mapChain = s.mapChain;
+  if (s.mapTab) mapTab = s.mapTab;
   if (s.teamSize) teamSize = s.teamSize;
   if (s.seatCols) seatCols = s.seatCols;
   if (typeof s.showChars === 'boolean') showChars = s.showChars;
@@ -2896,76 +2910,84 @@ function secSpaceFinale(y) {
 // ==========================================================
 // 각 맵은 시그니처 섹션 위주로 구성 + 도착문 스타일(finish)도 맵 개성의 일부
 // finish: center(중앙 깔때기) | sides(양옆 두 문) | moving(움직이는 문) | corner(왼쪽 구석) | open(바로 도착)
+// group: 맵 고르기 칸의 테마 탭. 새 맵을 만들면 아래 id 가운데 하나를 적는다
+const MAP_GROUPS = [
+  { id: 'school',  name: '학교' },
+  { id: 'nature',  name: '자연' },
+  { id: 'space',   name: '우주·모험' },
+  { id: 'play',    name: '놀이' },
+  { id: 'student', name: '학생제작' },   // 학생이 직접 만든 맵
+];
 const MAPS = [
   // ★ 신답초 전용 맵 — 교육비전 「배려와 도전을 통하여 꿈을 찾고 가꾸는 어린이」와
   //   교표(초록 링+노란 별)·마스코트(새싹이·곰돌이)를 코스에 담았다
-  { id: 'shindap', name: '신답 꿈길', emoji: '🌟',
+  { id: 'shindap', name: '신답 꿈길', emoji: '🌟', group: 'school',
     secs: ['kw:배려와도전', 'pegs4', 'mascot:saessak', 'kw:꿈찾는어린이', 'spinners', 'kw:창의적사고',
            'bumpers', 'mascot:gomdol', 'kw:생각키움', 'zigzag', 'kw:꿈키움', 'ramps',
            'kw:신답초교', 'pegs3', 'vortex'],
     finish: 'center', wind: 1, sdChars: true,
     bg: { top: '#b9e2ae', bottom: '#f6fbe9', deco: ['🌱','⭐','📚','✏️','🏫'], cloud: true } },
   // ★ 학생 아이디어 맵 3종
-  { id: 'st_mutella', name: '(학생) 무텔라', emoji: '👻',
+  { id: 'st_mutella', name: '(학생) 무텔라', emoji: '👻', group: 'student',
     secs: ['st_ghost1', 'st_ghost2', 'st_ghost1'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#1d183b', bottom: '#3a2d6b', deco: ['🌙','✨','👻','🕯️','⭐'] } },
-  { id: 'st_waterpark', name: '(학생) 워터파크', emoji: '🌊',
+  { id: 'st_waterpark', name: '(학생) 워터파크', emoji: '🌊', group: 'student',
     secs: ['st_water1', 'st_water2', 'st_water3'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, growMaxCap: 24,
     bg: { top: '#6ecbf5', bottom: '#ddf6ff', deco: ['☀️','💧','🏖️','🫧','🐚'], cloud: true } },
-  { id: 'st_milkmilk', name: '(학생) 밀크밀크', emoji: '🥛',
+  { id: 'st_milkmilk', name: '(학생) 밀크밀크', emoji: '🥛', group: 'student',
     secs: ['st_milk1', 'st_milk2', 'st_milk3', 'st_milk4', 'st_milk5'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#c4ecff', bottom: '#f7fcff', deco: ['🥛','🌿','☁️','✨','🌼'], cloud: true } },
-  { id: 'st_ocean', name: '(학생) 바다맵', emoji: '🐠',
+  { id: 'st_ocean', name: '(학생) 바다맵', emoji: '🐠', group: 'student',
     secs: ['st_ocean1', 'st_ocean2', 'st_ocean4', 'st_ocean5', 'st_ocean3'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, ocean: true,
     bg: { top: '#38bdf8', bottom: '#082f49', deco: ['🫧','🐚','⭐'] } },
-  { id: 'st_boxing', name: '(학생) 복싱맵', emoji: '🥊',
+  { id: 'st_boxing', name: '(학생) 복싱맵', emoji: '🥊', group: 'student',
     secs: ['st_boxing1', 'st_boxing2', 'st_boxing3', 'st_boxing4', 'st_boxing6', 'st_boxing7', 'st_boxing5'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true, boxing: true,
     bg: { top: '#f1f5f9', bottom: '#dbeafe', deco: ['🥊','❄️','👟','💥','🏆'] } },
   // ★ 오리지널 역전 특화 우주 맵: 웜홀 워프 · 반중력 합류 챔버 · 순찰 UFO · 행성 슬링샷 · 움직이는 도킹문
-  { id: 'space_comeback', name: '우주 대역전', emoji: '🚀',
+  { id: 'space_comeback', name: '우주 대역전', emoji: '🚀', group: 'space',
     secs: ['sp_launch', 'sp_antigrav', 'sp_airlock', 'sp_wormhole', 'sp_meteor', 'sp_overtake', 'sp_finale'],
     finish: 'moving', space: true, noHoles: true,
     bg: { top: '#090b24', bottom: '#1b1445', deco: ['✨','🪐','☄️','🌟','🛰️'] } },
-  { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
+  { id: 'classic',  name: '클래식 콩콩숲', emoji: '🌳', group: 'nature', secs: ['pegs6', 'pegs4', 'pegs6', 'bumpers', 'pegs6', 'pegs4'], finish: 'center', wind: 1,
     bg: { top: '#9fdcaa', bottom: '#e8f8d8', deco: ['🌲','🌳','🍄','🌼','🐿️'], cloud: true } },
-  { id: 'windmill', name: '바람개비 왕국', emoji: '🌀', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
+  { id: 'windmill', name: '바람개비 왕국', emoji: '🌀', group: 'play', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
     bg: { top: '#c3b3f2', bottom: '#f2ebff', deco: ['🎡','🌷','🦋','🌀'], cloud: true } },
-  { id: 'letters',  name: '학교이름 깨기', emoji: '🔤', secs: ['letters', 'names', 'letters', 'names', 'letters', 'names', 'letters'], finish: 'corner',
+  { id: 'letters',  name: '학교이름 깨기', emoji: '🔤', group: 'school', secs: ['letters', 'names', 'letters', 'names', 'letters', 'names', 'letters'], finish: 'corner',
     bg: { top: '#2e6b50', bottom: '#47936f', deco: ['✏️','📚','🎒','🏫','📐'] } },
-  { id: 'alien',    name: '외계인 침공',   emoji: '👾', secs: ['pegs3', 'enemiesA', 'zigzag', 'enemiesA', 'pegs3', 'enemiesA', 'ramps'], finish: 'moving',
+  { id: 'alien',    name: '외계인 침공',   emoji: '👾', group: 'space', secs: ['pegs3', 'enemiesA', 'zigzag', 'enemiesA', 'pegs3', 'enemiesA', 'ramps'], finish: 'moving',
     bg: { top: '#0d0d33', bottom: '#31315e', deco: ['⭐','🪐','🛸','✨','🌟','🌙'] } },
-  { id: 'slide',    name: '지그재그 미끄럼틀', emoji: '🛝', secs: ['zigzagT', 'ramps', 'zigzagT', 'ramps', 'zigzagT', 'ramps', 'zigzagT'], finish: 'sides', wind: 1,
+  { id: 'slide',    name: '지그재그 미끄럼틀', emoji: '🛝', group: 'play', secs: ['zigzagT', 'ramps', 'zigzagT', 'ramps', 'zigzagT', 'ramps', 'zigzagT'], finish: 'sides', wind: 1,
     bg: { top: '#ffd28f', bottom: '#fff4d8', deco: ['☀️','🛝','⚽','🌈','🪁'], cloud: true } },
-  { id: 'bumper',   name: '슈퍼 튕튕 나라', emoji: '⭐', secs: ['bumpers', 'pegs6', 'bumpers', 'zigzag', 'bumpers', 'ramps', 'bumpers'], finish: 'sides',
+  { id: 'bumper',   name: '슈퍼 튕튕 나라', emoji: '⭐', group: 'play', secs: ['bumpers', 'pegs6', 'bumpers', 'zigzag', 'bumpers', 'ramps', 'bumpers'], finish: 'sides',
     bg: { top: '#ffbcd9', bottom: '#ffeaf4', deco: ['🍭','🍬','🧁','🍩','🍪'] } },
-  { id: 'gates',    name: '좁은 문 대작전', emoji: '🚪', secs: ['gates', 'pegs4', 'gates', 'spinners', 'gates', 'ramps', 'gates'], finish: 'moving',
+  { id: 'gates',    name: '좁은 문 대작전', emoji: '🚪', group: 'space', secs: ['gates', 'pegs4', 'gates', 'spinners', 'gates', 'ramps', 'gates'], finish: 'moving',
     bg: { top: '#b9c3d4', bottom: '#e6eaf2', deco: ['🏰','🛡️','🚩','⚔️'] } },
-  { id: 'vortex',   name: '회오리 소용돌이', emoji: '🌪', secs: ['vortex', 'pegs3', 'vortex', 'spinners', 'vortex'], finish: 'center',
+  { id: 'vortex',   name: '회오리 소용돌이', emoji: '🌪', group: 'nature', secs: ['vortex', 'pegs3', 'vortex', 'spinners', 'vortex'], finish: 'center',
     bg: { top: '#1f3a5c', bottom: '#3f6d8e', deco: ['🌪','🌀','💨','🍃','☁️'] } },
-  { id: 'snake',    name: '좌우 뱀길',      emoji: '🐍', secs: ['serpentineT', 'pegs3', 'serpentineT', 'bumpers', 'serpentineT', 'serpentineT'], finish: 'cornerR', wind: 1,
+  { id: 'snake',    name: '좌우 뱀길',      emoji: '🐍', group: 'nature', secs: ['serpentineT', 'pegs3', 'serpentineT', 'bumpers', 'serpentineT', 'serpentineT'], finish: 'cornerR', wind: 1,
     bg: { top: '#7fb069', bottom: '#d8f3c1', deco: ['🐍','🌿','🍀','🐛','🌾'], cloud: true } },
-  { id: 'windy',  name: '태풍의 언덕', emoji: '🌬️', secs: ['pegs3', 'serpentine', 'pegs4', 'zigzag', 'serpentine', 'pegs3'], finish: 'sides', wind: 3,
+  { id: 'windy',  name: '태풍의 언덕', emoji: '🌬️', group: 'nature', secs: ['pegs3', 'serpentine', 'pegs4', 'zigzag', 'serpentine', 'pegs3'], finish: 'sides', wind: 3,
     bg: { top: '#8fc9dd', bottom: '#eef9ff', deco: ['🌬️','🍃','🪁','☁️','🌫️'], cloud: true } },
-  { id: 'banana', name: '바나나 대소동', emoji: '🍌', secs: ['ramps', 'zigzag', 'serpentine', 'ramps', 'zigzag', 'ramps'], finish: 'sides', banana: true,
+  { id: 'banana', name: '바나나 대소동', emoji: '🍌', group: 'nature', secs: ['ramps', 'zigzag', 'serpentine', 'ramps', 'zigzag', 'ramps'], finish: 'sides', banana: true,
     bg: { top: '#ffe9a8', bottom: '#fff8e1', deco: ['🍌','🐒','🌴','🥥'], cloud: true } },
-  { id: 'slime',  name: '슬라임 늪',    emoji: '🟢', secs: ['pegs3', 'zigzag', 'serpentine', 'pegs4', 'zigzag', 'pegs3'], finish: 'center', slime: true,
+  { id: 'slime',  name: '슬라임 늪',    emoji: '🟢', group: 'nature', secs: ['pegs3', 'zigzag', 'serpentine', 'pegs4', 'zigzag', 'pegs3'], finish: 'center', slime: true,
     bg: { top: '#88c9a1', bottom: '#c9f2d0', deco: ['🟢','🧪','💧','🍀'] } },
   // 버섯을 먹을 때마다 무럭무럭 커진다 (최대 46 — 가장 좁은 길 틈 124보다 한참 작아 어디든 통과 가능)
   // 좁은 문·회오리 구간은 빼고 넓은 길로만 구성
-  { id: 'mushroom', name: '무럭무럭 버섯숲', emoji: '🍄', secs: ['pegsW', 'zigzag', 'bumpers', 'ramps', 'serpentineW', 'zigzag', 'pegsW'], finish: 'sides', wind: 1, mushroom: true,
+  { id: 'mushroom', name: '무럭무럭 버섯숲', emoji: '🍄', group: 'nature', secs: ['pegsW', 'zigzag', 'bumpers', 'ramps', 'serpentineW', 'zigzag', 'pegsW'], finish: 'sides', wind: 1, mushroom: true,
     bg: { top: '#e6a3b3', bottom: '#fdeedd', deco: ['🍄','🌲','🌰','🐿️','🌿'], cloud: true } },
   // 분신술 🪄 60개 이상 — 1개가 3개로 계속 분열 (이 맵만 상한 120), 자석 🧲·버섯 🍄도 듬뿍
   // 블랙홀은 없는 맵 (분신이 줄지 않고 끝까지 불어난다)
-  { id: 'clonelab', name: '무한 분열 연구소', emoji: '🧬', secs: ['pegsW', 'zigzag', 'spinners', 'bumpers', 'serpentineW', 'ramps', 'pegs4'], finish: 'sides', cloneLab: true, noHoles: true,
+  { id: 'clonelab', name: '무한 분열 연구소', emoji: '🧬', group: 'space', secs: ['pegsW', 'zigzag', 'spinners', 'bumpers', 'serpentineW', 'ramps', 'pegs4'], finish: 'sides', cloneLab: true, noHoles: true,
     bg: { top: '#9fd0d6', bottom: '#eafcf6', deco: ['🧬','🧪','⚗️','🔬','🦠'] } },
-  { id: 'mix',      name: '뒤죽박죽 랜덤',  emoji: '🎲', secs: 'shuffle', finish: 'shuffle', wind: 1,
+  { id: 'mix',      name: '뒤죽박죽 랜덤',  emoji: '🎲', group: 'play', secs: 'shuffle', finish: 'shuffle', wind: 1,
     bg: { top: '#ffe29a', bottom: '#c4f0ff', deco: ['🎲','❓','🎈','🎪','🎁'], cloud: true } },
-  { id: 'full',     name: '풀코스 마라톤',  emoji: '🏃', secs: ['pegs4', 'zigzag', 'letters', 'spinners', 'enemiesA', 'gates', 'bumpers', 'ramps', 'pegs4'], finish: 'moving', wind: 1,
+  { id: 'full',     name: '풀코스 마라톤',  emoji: '🏃', group: 'play', secs: ['pegs4', 'zigzag', 'letters', 'spinners', 'enemiesA', 'gates', 'bumpers', 'ramps', 'pegs4'], finish: 'moving', wind: 1,
     bg: { top: '#93d4ff', bottom: '#ffd9ec', deco: ['🏁','🎯','🌈','⭐','🔥'], cloud: true } },
 ];
 const DEFAULT_BG = { top: '#aee3ff', bottom: '#eafaf1', deco: ['🌼','🦋','🌈'], cloud: true };
@@ -3656,9 +3678,39 @@ function updateChainBtn() {
   b.classList.toggle('on', chainMode);
 }
 
-function renderMapGrid() {
+// 맵 고르기 탭: 전체 · 테마별 · (직접 만든 맵이 있을 때만) 내 맵
+function renderMapTabs() {
+  const tabs = [{ id: 'all', name: '전체' }].concat(MAP_GROUPS);
+  if (customMaps.length) tabs.push({ id: 'custom', name: '내 맵' });
+  if (!tabs.some(t => t.id === mapTab)) mapTab = 'all';
+  const groupOf = id => (MAPS.find(m => m.id === id) || {}).group || (customMaps.some(m => m.id === id) ? 'custom' : '');
+  const picked = chainMode ? mapChain : [mapChoice];
+  const bar = $('mapTabs');
+  bar.innerHTML = '';
+  tabs.forEach(t => {
+    const b = document.createElement('button');
+    const hasSel = picked.some(id => groupOf(id) === t.id);
+    b.className = 'map-tab' + (t.id === mapTab ? ' active' : '') + (hasSel ? ' has-sel' : '');
+    b.textContent = t.name;
+    if (hasSel) b.title = '고른 맵이 이 탭에 있어요';
+    b.onclick = ev => {
+      mapTab = t.id;
+      saveState({ mapTab });
+      renderMapGrid(true);
+      $('mapGrid').scrollTop = 0;
+      // 키보드로 탭을 바꿨으면 포커스를 그 탭에 그대로 둔다
+      if (ev.detail === 0) bar.querySelector('.active').focus();
+    };
+    bar.appendChild(b);
+  });
+}
+
+// keepPreview: 탭만 바꿀 때는 미리보기를 다시 그리지 않는다
+function renderMapGrid(keepPreview) {
+  renderMapTabs();
   const grid = $('mapGrid');
   grid.innerHTML = '';
+  grid.classList.toggle('grouped', mapTab !== 'all');
   const mkBtn = (id, emoji, name, deletable) => {
     const b = document.createElement('button');
     const chainIdx = chainMode ? mapChain.indexOf(id) : -1;
@@ -3700,10 +3752,14 @@ function renderMapGrid() {
     }
     grid.appendChild(b);
   };
-  mkBtn('random', '🎰', '아무 맵이나!');
-  MAPS.forEach(m => mkBtn(m.id, m.emoji, m.name));
-  customMaps.forEach(m => mkBtn(m.id, '🛠', m.name, true));
-  renderMinimap();
+  if (mapTab === 'all') mkBtn('random', '🎰', '아무 맵이나!');
+  MAPS.forEach(m => {
+    if (mapTab !== 'all' && m.group !== mapTab) return;
+    // 학생제작 탭 안에서는 이름 앞의 "(학생)"을 뗀다 (탭 이름이 이미 알려 준다)
+    mkBtn(m.id, m.emoji, mapTab === 'student' ? m.name.replace(/^\(학생\)\s*/, '') : m.name);
+  });
+  if (mapTab === 'all' || mapTab === 'custom') customMaps.forEach(m => mkBtn(m.id, '🛠', m.name, true));
+  if (!keepPreview) renderMinimap();
 }
 
 $('chainBtn').onclick = () => {
@@ -8697,8 +8753,9 @@ $('edSaveBtn').onclick = () => {
   } else {
     edEditingId = 'cm' + Date.now();
     customMaps.push({ id: edEditingId, name, emoji: '🛠', custom: true, height: edHeight, objects });
+    mapTab = 'custom';   // 처음 화면으로 돌아가면 방금 만든 맵이 바로 보이게 "내 맵" 탭을 연다
   }
-  saveState({ customMaps });
+  saveState({ customMaps, mapTab });
   refreshEdLoadSelect();
   $('edSaveBtn').textContent = '저장됨!';
   setTimeout(() => { $('edSaveBtn').textContent = '맵 저장'; }, 1200);
