@@ -46,12 +46,16 @@
   #fsBtn:hover { background: rgba(30,34,44,0.85); color: #e8eaf0; }
 
   /* 제외된 학생 칩 */
-  #excludedRow { margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #excludedRow {
+    display: flex; flex-direction: column; gap: 0.5em; flex-shrink: 0;
+    margin-top: 0.8em; padding-top: 0.8em; border-top: 1px solid rgba(255,255,255,0.07);
+  }
+  #excludedChips { display: flex; flex-wrap: wrap; gap: 0.35em; max-height: 4.7em; overflow-y: auto; }
   .ex-chip {
-    display: inline-flex; align-items: center; gap: 4px;
+    display: inline-flex; align-items: center; gap: 0.3em;
     background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.4);
-    border-radius: 999px; padding: 2px 11px;
-    font-size: 12.5px; font-weight: 600; color: #f0a5a5;
+    border-radius: 999px; padding: 0.12em 0.8em;
+    font-size: 0.9em; font-weight: 600; color: #f0a5a5;
     text-decoration: line-through; cursor: pointer; user-select: none;
     transition: background .15s;
   }
@@ -59,56 +63,80 @@
   .game-btn.accent { border-color: rgba(91,108,255,0.6); background: rgba(91,108,255,0.2); color: #ccd3ff; }
   .game-btn.accent:hover { background: rgba(91,108,255,0.32); }
 
-  /* ===== 설정 화면 ===== */
+  /* ===== 설정 화면 (스크롤 없는 한 화면: 머리말 · 3단 본문 · 출발 바) ===== */
   #setupScreen {
     position: absolute; inset: 0;
-    display: flex; align-items: flex-start; justify-content: center;
-    overflow-y: auto; padding: 32px 24px;
+    display: flex; flex-direction: column;
+    overflow-y: auto;
+    /* 기준 글자 크기를 화면에 맞춘다: 크롬북 13.5px ~ 전자칠판 18px. 아래 치수는 모두 em */
+    font-size: clamp(13.5px, min(0.95vw, 1.75vh), 40px);
+    padding: 1.1em 2.4em 0.3em;
   }
-  .setup-card {
-    background: rgba(255,255,255,0.035);
-    border: 1px solid rgba(255,255,255,0.08);
-    border-radius: 22px;
-    padding: 36px 44px;
-    width: min(1120px, 96vw);
-    margin: auto;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.45);
-  }
-  .map-row { display: flex; gap: 16px; align-items: stretch; margin-top: 8px; }
-  .map-row .map-grid { flex: 1; margin-top: 0; align-content: start; }
-  #miniWrap {
-    width: 224px; flex-shrink: 0;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(255,255,255,0.09);
-    border-radius: 14px;
-    padding: 10px;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-  }
-  #miniMap { width: 200px; border-radius: 10px; display: block; }
-  #miniName { font-size: 12.5px; font-weight: 600; color: #9aa3b2; }
+  .setup-head { display: flex; align-items: baseline; gap: 0.9em; flex-shrink: 0; padding: 0 0.2em; }
   .title {
-    text-align: center;
-    font-size: 40px; font-weight: 800;
-    letter-spacing: -0.5px;
+    font-size: 2.1em; font-weight: 800; line-height: 1.2;
+    letter-spacing: -0.02em;
     background: linear-gradient(120deg, #ffffff 30%, #aab4ff 90%);
     -webkit-background-clip: text; background-clip: text;
     -webkit-text-fill-color: transparent; color: transparent;
   }
-  .subtitle { text-align: center; color: #9aa3b2; font-size: 14px; margin-top: 6px; margin-bottom: 22px; }
-  label.section-label { display: block; font-weight: 600; color: #9aa3b2; margin: 20px 0 8px; font-size: 13.5px; letter-spacing: 0.3px; }
+  .subtitle { color: #9aa3b2; font-size: 1.05em; font-weight: 500; }
+
+  .setup-main {
+    flex: 1; min-height: 25em; margin-top: 0.8em;
+    display: grid; gap: 1em;
+    grid-template-columns: 23em minmax(0, 1fr) 19em;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .panel {
+    display: flex; flex-direction: column; min-width: 0; min-height: 0;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 1.1em;
+    padding: 1em 1.1em 1.1em;
+    box-shadow: 0 1em 2.4em rgba(0,0,0,0.3);
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 0.6em;
+    flex-shrink: 0; min-height: 2.2em; margin-bottom: 0.8em;
+  }
+  .panel-head h2 { font-size: 1.1em; font-weight: 700; color: #e8eaf0; letter-spacing: -0.01em; }
+  .head-actions { display: flex; gap: 0.5em; }
+
+  /* 참가자 칸: 명단 · 캐릭터 · 설정 탭 */
+  .tabs {
+    display: flex; gap: 0.25em; flex-shrink: 0;
+    padding: 0.25em; margin-bottom: 0.9em;
+    background: rgba(0,0,0,0.3); border-radius: 0.75em;
+  }
+  .tab-btn {
+    flex: 1; border: 0; border-radius: 0.55em; background: transparent;
+    padding: 0.5em 0.4em; font-family: inherit; font-size: 1em; font-weight: 600; color: #9aa3b2;
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .tab-btn:hover { color: #e8eaf0; }
+  .tab-btn.active { background: rgba(255,255,255,0.1); color: #fff; }
+  .tab-count { margin-left: 0.3em; color: #aab4ff; font-weight: 700; }
+  .tab-pane { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .tab-pane.active { display: flex; }
+  .pane-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6em; flex-shrink: 0; }
+  .section-label { display: block; word-break: keep-all; font-size: 0.92em; font-weight: 600; color: #9aa3b2; letter-spacing: 0.02em; }
+  .section-label .sub { margin-left: 0.35em; font-weight: 500; color: #6f7888; }
+  .tab-pane[data-pane=prefs] > .section-label { margin: 1.2em 0 0.5em; }
+  .tab-pane[data-pane=prefs] > .section-label:first-child { margin-top: 0.2em; }
   #nameInput {
-    width: 100%; height: 130px;
-    border: 1px solid rgba(255,255,255,0.1); border-radius: 12px;
-    padding: 12px 14px; font-size: 14.5px; resize: vertical;
-    font-family: inherit; line-height: 1.7;
+    flex: 1; min-height: 6em; width: 100%; margin-top: 0.6em;
+    border: 1px solid rgba(255,255,255,0.1); border-radius: 0.7em;
+    padding: 0.7em 0.9em; font-size: 1.1em; resize: none;
+    font-family: inherit; line-height: 1.65;
     background: rgba(0,0,0,0.35); color: #e8eaf0;
     transition: border-color .15s, box-shadow .15s;
   }
   #nameInput::placeholder, input[type=text]::placeholder { color: #566070; }
   #nameInput:focus { outline: none; border-color: #5b6cff; box-shadow: 0 0 0 3px rgba(91,108,255,0.22); }
   .hint { font-size: 12.5px; color: #6f7888; margin-top: 6px; }
-  .two-col { display: flex; gap: 16px; flex-wrap: wrap; }
-  .two-col > div { flex: 1; min-width: 220px; }
+  #setupScreen .hint { font-size: 0.88em; line-height: 1.5; margin-top: 0.55em; word-break: keep-all; }
+  #setupScreen .pane-row .hint { margin-top: 0; }
   input[type=text] {
     width: 100%; border: 1px solid rgba(255,255,255,0.1); border-radius: 10px;
     padding: 9px 13px; font-size: 14.5px; font-family: inherit;
@@ -116,17 +144,20 @@
     transition: border-color .15s, box-shadow .15s;
   }
   input[type=text]:focus { outline: none; border-color: #5b6cff; box-shadow: 0 0 0 3px rgba(91,108,255,0.22); }
-  #charGrid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; min-height: 36px; }
+  #setupScreen input[type=text] { font-size: 1.05em; padding: 0.55em 0.8em; border-radius: 0.65em; }
+  .seg { display: flex; gap: 0.4em; }
+  .seg .opt-btn { flex: 1; white-space: nowrap; }
+  #charSection { flex: 1; min-height: 0; overflow-y: auto; margin-top: 0.9em; }
+  #charGrid { display: flex; flex-wrap: wrap; gap: 0.45em; margin-top: 0.7em; }
   .char-chip {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; gap: 0.35em;
     background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
     border-radius: 999px;
-    padding: 4px 13px 4px 9px; font-size: 13.5px; color: #d5dae4; cursor: pointer;
+    padding: 0.22em 0.85em 0.22em 0.55em; font-size: 0.95em; color: #d5dae4; cursor: pointer;
     user-select: none; transition: border-color .15s, background .15s, transform .1s;
   }
   .char-chip:hover { border-color: #5b6cff; background: rgba(91,108,255,0.12); transform: translateY(-1px); }
-  .char-chip .emoji { font-size: 18px; }
-  .btn-row { display: flex; gap: 8px; margin-top: 6px; flex-wrap: wrap; }
+  .char-chip .emoji { font-size: 1.3em; }
   .opt-btn {
     border: 1px solid rgba(255,255,255,0.12);
     border-radius: 10px;
@@ -136,36 +167,110 @@
   }
   .opt-btn:hover { background: rgba(255,255,255,0.06); }
   .opt-btn.active { border-color: #5b6cff; background: rgba(91,108,255,0.16); color: #aab4ff; }
-  .check-row { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
-  .check-item {
-    display: inline-flex; align-items: center; gap: 9px;
-    font-size: 14px; font-weight: 600; color: #c3c9d5;
-    cursor: pointer; user-select: none;
+  #setupScreen .opt-btn { height: 2.5em; padding: 0 1.1em; font-size: 1em; border-radius: 0.65em; }
+
+  /* 맵 고르기 칸: 타일이 넘치면 칸 안에서만 스크롤 */
+  .map-grid {
+    flex: 1; min-height: 0; overflow-y: auto;
+    display: grid; gap: 0.55em;
+    grid-template-columns: repeat(auto-fill, minmax(9.2em, 1fr));
+    grid-auto-rows: minmax(5.3em, 1fr);
   }
-  .check-item input { width: 17px; height: 17px; accent-color: #5b6cff; cursor: pointer; }
-  .map-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); gap: 8px; margin-top: 8px; }
   .map-btn {
-    border: 1px solid rgba(255,255,255,0.12);
-    border-radius: 12px;
-    background: transparent;
-    padding: 10px 6px 9px; font-size: 12.5px; font-weight: 600; color: #c3c9d5;
-    cursor: pointer; font-family: inherit; text-align: center; line-height: 1.5;
+    position: relative;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3em;
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 0.8em;
+    background: rgba(255,255,255,0.02);
+    padding: 0.45em 0.4em; font-size: 1em; font-weight: 600; color: #c3c9d5;
+    cursor: pointer; font-family: inherit; text-align: center; line-height: 1.3; word-break: keep-all;
     transition: border-color .15s, background .15s, color .15s;
   }
-  .map-btn .m-emoji { font-size: 22px; display: block; margin-bottom: 3px; }
+  .map-btn .m-emoji { font-size: 1.7em; line-height: 1.1; display: block; }
   .map-btn:hover { background: rgba(255,255,255,0.06); }
   .map-btn.active { border-color: #5b6cff; background: rgba(91,108,255,0.16); color: #aab4ff; }
+  .map-btn .m-order {
+    position: absolute; top: 0.4em; left: 0.45em;
+    width: 1.6em; height: 1.6em; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    background: #fbbf24; color: #1a1305; font-size: 0.85em; font-weight: 800;
+  }
+  .map-btn .m-del {
+    position: absolute; top: 0.25em; right: 0.35em;
+    padding: 0.1em 0.35em; border-radius: 0.4em;
+    color: #f08a8a; font-size: 0.9em; font-weight: 800;
+  }
+  .map-btn .m-del:hover { background: rgba(239,68,68,0.2); color: #fff; }
+
+  /* 미리보기 칸 */
+  .mini-stage {
+    position: relative; flex: 1; min-height: 0; overflow: hidden;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(255,255,255,0.07);
+    border-radius: 0.8em;
+  }
+  #miniMap { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #miniEmpty {
+    position: absolute; inset: 0; padding: 1em;
+    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 0.7em;
+    text-align: center; word-break: keep-all;
+  }
+  #miniEmpty b { font-size: 4.2em; font-weight: 700; line-height: 1; color: #566070; }
+  #miniEmpty span { font-size: 0.95em; font-weight: 600; color: #6f7888; }
+  #miniName {
+    flex-shrink: 0; margin-top: 0.7em; text-align: center; word-break: keep-all;
+    font-size: 1em; font-weight: 600; line-height: 1.4; color: #c3c9d5;
+  }
+
+  /* 출발 바: 추첨 조건과 출발 버튼을 항상 화면 아래에 둔다 */
+  .start-bar {
+    flex-shrink: 0; margin-top: 0.9em;
+    display: flex; align-items: center; flex-wrap: wrap; gap: 0.8em 1.8em;
+    background: rgba(255,255,255,0.035);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 1.1em;
+    padding: 0.8em 0.8em 0.8em 1.3em;
+  }
+  .bar-group { display: flex; flex-direction: column; gap: 0.4em; }
+  .bar-label { font-size: 0.85em; font-weight: 600; color: #9aa3b2; letter-spacing: 0.02em; }
+  .stepper {
+    display: inline-flex; align-items: center; height: 2.5em;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 0.65em; overflow: hidden;
+  }
+  .step-btn {
+    width: 2.4em; height: 100%; border: 0; background: transparent;
+    font-family: inherit; font-size: 1.1em; font-weight: 600; color: #c3c9d5;
+    cursor: pointer; transition: background .15s, color .15s;
+  }
+  .step-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+  .step-val { min-width: 4.6em; text-align: center; font-size: 1.05em; font-weight: 700; color: #e8eaf0; }
+  .check-item {
+    display: inline-flex; align-items: center; gap: 0.5em; height: 2.5em;
+    border: 1px solid rgba(255,255,255,0.12); border-radius: 0.65em; padding: 0 1em 0 0.8em;
+    font-size: 1em; font-weight: 600; color: #c3c9d5;
+    cursor: pointer; user-select: none; transition: border-color .15s, background .15s, color .15s;
+  }
+  .check-item:hover { background: rgba(255,255,255,0.06); }
+  .check-item:has(input:checked) { border-color: #5b6cff; background: rgba(91,108,255,0.16); color: #aab4ff; }
+  .check-item input { width: 1.05em; height: 1.05em; accent-color: #5b6cff; cursor: pointer; }
   #startBtn {
-    width: 100%; margin-top: 28px;
+    margin-left: auto; align-self: stretch; min-width: 11em; min-height: 2.6em;
+    display: inline-flex; align-items: center; justify-content: center; gap: 0.7em;
     background: linear-gradient(135deg, #5b6cff, #8b5cf6);
-    color: #fff; font-size: 18px; font-weight: 700; letter-spacing: 6px;
-    border: none; border-radius: 14px; padding: 16px;
+    color: #fff; font-size: 1.5em; font-weight: 700;
+    border: none; border-radius: 0.55em; padding: 0 1.2em;
     cursor: pointer; font-family: inherit;
-    box-shadow: 0 10px 28px rgba(91,108,255,0.35);
+    box-shadow: 0 0.5em 1.4em rgba(91,108,255,0.35);
     transition: transform .12s, box-shadow .12s, filter .12s;
   }
-  #startBtn:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 14px 34px rgba(91,108,255,0.45); }
-  #startBtn:active { transform: translateY(1px); box-shadow: 0 6px 18px rgba(91,108,255,0.3); }
+  #startBtn .go { letter-spacing: 0.3em; margin-right: -0.3em; }
+  #startBtn kbd {
+    font-family: inherit; font-size: 0.48em; font-weight: 600; letter-spacing: 0.03em;
+    padding: 0.25em 0.65em; border-radius: 0.5em;
+    background: rgba(255,255,255,0.18); color: rgba(255,255,255,0.92);
+  }
+  #startBtn:hover { transform: translateY(-1px); filter: brightness(1.08); box-shadow: 0 0.7em 1.7em rgba(91,108,255,0.45); }
+  #startBtn:active { transform: translateY(1px); box-shadow: 0 0.3em 0.9em rgba(91,108,255,0.3); }
   .small-btn {
     background: transparent; border: 1px solid rgba(255,255,255,0.12); border-radius: 8px;
     padding: 5px 13px; font-size: 12.5px; cursor: pointer; color: #9aa3b2;
@@ -173,7 +278,27 @@
     transition: border-color .15s, color .15s, background .15s;
   }
   .small-btn:hover { border-color: rgba(255,255,255,0.3); color: #e8eaf0; background: rgba(255,255,255,0.05); }
-  .row-between { display: flex; justify-content: space-between; align-items: center; }
+  #setupScreen .small-btn { font-size: 0.9em; padding: 0.4em 0.95em; border-radius: 0.6em; white-space: nowrap; }
+  #setupScreen .small-btn.on { border-color: #818cf8; color: #c7d2fe; background: rgba(91,108,255,0.14); }
+  #setupScreen .apptteul-policies { flex-shrink: 0; margin-top: 0; padding: 0.5em 0 0.2em; font-size: max(12px, 0.78em); color: #6f7888; }
+
+  /* 가로 태블릿: 양옆 칸을 줄여 맵 칸과 출발 바가 한 줄에 들어가게 한다 */
+  @media (max-width: 1180px) {
+    #setupScreen { padding-left: 1.2em; padding-right: 1.2em; }
+    .setup-main { grid-template-columns: 19em minmax(0, 1fr) 14em; gap: 0.8em; }
+    .start-bar { gap: 0.8em 1.1em; padding-left: 1em; }
+    #startBtn { min-width: 7em; }
+  }
+  /* 좁은 화면(휴대폰·세로 태블릿): 한 줄로 쌓고 화면 전체를 스크롤 */
+  @media (max-width: 900px) {
+    #setupScreen { font-size: 15px; padding: 1em 0.9em 0.3em; }
+    .setup-head { flex-direction: column; gap: 0.1em; padding-right: 7em; }
+    .setup-main { flex: none; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+    #rosterPanel { height: 24em; }
+    #mapPanel { height: 27em; }
+    #miniWrap { height: 24em; }
+    #startBtn { margin-left: 0; flex: 1 1 100%; }
+  }
 
   /* ===== 맵 편집기 ===== */
   #editorScreen { position: absolute; inset: 0; display: none; }
@@ -382,108 +507,128 @@
 
 <!-- ============ 설정 화면 ============ -->
 <div id="setupScreen">
-  <div class="setup-card">
+  <header class="setup-head">
     <div class="title">신답룰렛</div>
     <div class="subtitle" id="subtitleText">신답초등학교 뽑기판</div>
+  </header>
 
-    <div class="two-col">
-      <div>
-        <label class="section-label">우리 반 이름</label>
+  <div class="setup-main">
+    <!-- 참가자: 명단 · 캐릭터 · 설정 -->
+    <section class="panel" id="rosterPanel">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="names">명단<span class="tab-count" id="nameCount"></span></button>
+        <button class="tab-btn" data-tab="chars">캐릭터</button>
+        <button class="tab-btn" data-tab="prefs">설정</button>
+      </div>
+
+      <div class="tab-pane active" data-pane="names">
+        <div class="pane-row">
+          <label class="section-label" for="nameInput">참가자 이름<span class="sub">한 줄에 한 명</span></label>
+          <button class="small-btn" id="clearBtn">전체 지우기</button>
+        </div>
+        <textarea id="nameInput" placeholder="김민준&#10;이서연&#10;박지호&#10;최하은"></textarea>
+        <div class="hint"><b>이름*3</b>처럼 쓰면 그 학생 캐릭터가 3개 나와요.</div>
+        <div id="excludedRow" style="display:none;">
+          <div class="pane-row">
+            <span class="section-label">이번 추첨에서 제외<span class="sub">누르면 해제</span></span>
+            <button class="small-btn" id="clearExcludedBtn">모두 해제</button>
+          </div>
+          <div id="excludedChips"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" data-pane="chars">
+        <div class="seg">
+          <button class="opt-btn" id="charsOnBtn">캐릭터로 달리기</button>
+          <button class="opt-btn" id="charsOffBtn">공으로 달리기</button>
+        </div>
+        <div id="charSection">
+          <div class="pane-row">
+            <span class="hint">칩을 누르면 캐릭터가 바뀌어요.</span>
+            <button class="small-btn" id="shuffleCharBtn">캐릭터 섞기</button>
+          </div>
+          <div id="charGrid"></div>
+        </div>
+      </div>
+
+      <div class="tab-pane" data-pane="prefs">
+        <label class="section-label" for="classInput">우리 반 이름</label>
         <input type="text" id="classInput" placeholder="예: 3학년 5반">
-      </div>
-      <div>
-        <label class="section-label">학교 영어 이름 (깨기 블록용)</label>
+        <label class="section-label" for="schoolInput">학교 영어 이름<span class="sub">깨기 블록용</span></label>
         <input type="text" id="schoolInput" placeholder="예: SHINDAP" maxlength="12">
-        <div class="hint">맵에 알파벳 블록으로 나와요. 부딪히면 깨져요!</div>
-      </div>
-    </div>
-
-    <div class="row-between">
-      <label class="section-label" for="nameInput">참가자 이름 (한 줄에 한 명)</label>
-      <button class="small-btn" id="clearBtn">전체 지우기</button>
-    </div>
-    <textarea id="nameInput" placeholder="김민준&#10;이서연&#10;박지호&#10;최하은&#10;&#10;이름*3 처럼 쓰면 3번 나와요"></textarea>
-    <div class="hint"><b>이름*3</b> 처럼 쓰면 그 학생 캐릭터가 3개 나와서 당첨 확률이 높아져요.</div>
-    <div id="excludedRow" style="display:none;">
-      <span class="hint" style="font-weight:600;">이번 추첨에서 제외:</span>
-      <span id="excludedChips"></span>
-      <button class="small-btn" id="clearExcludedBtn">모두 해제</button>
-    </div>
-
-    <div class="row-between">
-      <label class="section-label">캐릭터</label>
-      <div class="btn-row" style="margin-top:0;">
-        <button class="opt-btn" id="charsOnBtn">캐릭터로 달리기</button>
-        <button class="opt-btn" id="charsOffBtn">공으로 달리기</button>
-      </div>
-    </div>
-    <div id="charSection">
-      <div class="row-between">
-        <span class="hint">칩을 누르면 캐릭터가 바뀌어요.</span>
-        <button class="small-btn" id="shuffleCharBtn">캐릭터 섞기</button>
-      </div>
-      <div id="charGrid"></div>
-    </div>
-
-    <div class="row-between">
-      <label class="section-label">맵 고르기</label>
-      <div style="display:flex; gap:8px;">
-        <button class="small-btn" id="chainBtn">🔗 이어달리기</button>
-        <button class="small-btn" id="openEditorBtn">맵 편집기</button>
-      </div>
-    </div>
-    <div class="map-row">
-      <div class="map-grid" id="mapGrid"></div>
-      <div id="miniWrap">
-        <canvas id="miniMap" width="200" height="330"></canvas>
-        <div id="miniName">미리보기</div>
-      </div>
-    </div>
-
-    <div class="two-col">
-      <div>
-        <label class="section-label">당첨 방식</label>
-        <div class="btn-row">
-          <button class="opt-btn" id="modeFirst">1등 당첨</button>
-          <button class="opt-btn" id="modeLast">꼴찌 당첨</button>
-        </div>
-        <div class="btn-row" style="align-items:center; margin-top:10px;">
-          <span style="font-size:17px; font-weight:700;">당첨 인원</span>
-          <button class="small-btn" id="winnerMinus" style="font-size:18px; padding:2px 14px;">−</button>
-          <span id="winnerCountLabel" style="font-size:20px; font-weight:700; min-width:48px; text-align:center;">1명</span>
-          <button class="small-btn" id="winnerPlus" style="font-size:18px; padding:2px 14px;">＋</button>
-        </div>
-        <div class="btn-row" style="align-items:center; margin-top:10px;" id="winnerStartRow">
-          <span style="font-size:17px; font-weight:700;">시작 등수</span>
-          <button class="small-btn" id="winnerStartMinus" style="font-size:18px; padding:2px 14px;">−</button>
-          <span id="winnerStartLabel" style="font-size:20px; font-weight:700; min-width:64px; text-align:center;">1등부터</span>
-          <button class="small-btn" id="winnerStartPlus" style="font-size:18px; padding:2px 14px;">＋</button>
-        </div>
-      </div>
-      <div>
-        <label class="section-label">그림 스타일</label>
-        <div class="btn-row">
+        <div class="hint">맵에 알파벳 블록으로 나와요. 부딪히면 깨져요.</div>
+        <span class="section-label">그림 스타일</span>
+        <div class="seg">
           <button class="opt-btn theme-btn" data-theme="flat">플랫</button>
           <button class="opt-btn theme-btn" data-theme="3d">입체</button>
           <button class="opt-btn theme-btn" data-theme="marble">구슬</button>
         </div>
       </div>
-    </div>
+    </section>
 
-    <label class="section-label">결과 화면 옵션 <span class="hint" style="display:inline;">— 안 고르면 추첨(순위)만 나와요</span></label>
-    <div class="check-row">
-      <label class="check-item"><input type="checkbox" id="optTeams"> 조(모둠) 배치</label>
-      <label class="check-item"><input type="checkbox" id="optSeats"> 자리 배치</label>
-    </div>
+    <!-- 맵 고르기 -->
+    <section class="panel" id="mapPanel">
+      <div class="panel-head">
+        <h2>맵 고르기</h2>
+        <div class="head-actions">
+          <button class="small-btn" id="chainBtn">이어달리기</button>
+          <button class="small-btn" id="openEditorBtn">맵 편집기</button>
+        </div>
+      </div>
+      <div class="map-grid" id="mapGrid"></div>
+    </section>
 
-    <button id="startBtn">출발!</button>
-  
-<div class="apptteul-policies" data-apptteul-footer="shindap-rullet" role="navigation" aria-label="앱 운영 및 정책">
+    <!-- 미리보기 -->
+    <section class="panel" id="miniWrap">
+      <div class="panel-head"><h2>미리보기</h2></div>
+      <div class="mini-stage">
+        <canvas id="miniMap"></canvas>
+        <div id="miniEmpty"><b>?</b><span></span></div>
+      </div>
+      <div id="miniName">미리보기</div>
+    </section>
+  </div>
+
+  <!-- 출발 바 -->
+  <div class="start-bar">
+    <div class="bar-group">
+      <span class="bar-label">당첨 방식</span>
+      <div class="seg">
+        <button class="opt-btn" id="modeFirst">1등 당첨</button>
+        <button class="opt-btn" id="modeLast">꼴찌 당첨</button>
+      </div>
+    </div>
+    <div class="bar-group">
+      <span class="bar-label">당첨 인원</span>
+      <div class="stepper">
+        <button class="step-btn" id="winnerMinus" title="한 명 줄이기">−</button>
+        <span class="step-val" id="winnerCountLabel">1명</span>
+        <button class="step-btn" id="winnerPlus" title="한 명 늘리기">＋</button>
+      </div>
+    </div>
+    <div class="bar-group" id="winnerStartRow">
+      <span class="bar-label">시작 등수</span>
+      <div class="stepper">
+        <button class="step-btn" id="winnerStartMinus" title="앞 등수부터">−</button>
+        <span class="step-val" id="winnerStartLabel">1등부터</span>
+        <button class="step-btn" id="winnerStartPlus" title="뒤 등수부터">＋</button>
+      </div>
+    </div>
+    <div class="bar-group">
+      <span class="bar-label">결과 화면에 추가</span>
+      <div class="seg">
+        <label class="check-item"><input type="checkbox" id="optTeams">모둠 배치</label>
+        <label class="check-item"><input type="checkbox" id="optSeats">자리 배치</label>
+      </div>
+    </div>
+    <button id="startBtn" title="Enter 또는 Ctrl+Enter"><span class="go">출발</span><kbd>Enter</kbd></button>
+  </div>
+
+  <div class="apptteul-policies" data-apptteul-footer="shindap-rullet" role="navigation" aria-label="앱 운영 및 정책">
     <span><a href="https://apptteul.vercel.app/" target="_blank" rel="noopener noreferrer">앱뜰</a>의 교육용 앱</span>
     <a href="https://apptteul.vercel.app/policies/shindap-rullet/privacy" target="_blank" rel="noopener noreferrer">개인정보 처리방침</a>
     <a href="https://apptteul.vercel.app/policies/shindap-rullet/terms" target="_blank" rel="noopener noreferrer">이용약관</a>
   </div>
-</div>
 </div>
 
 <!-- ============ 맵 편집기 ============ -->
@@ -723,6 +868,12 @@ function renderExcluded() {
     };
     chips.appendChild(c);
   });
+  updateNameCount();
+}
+// 명단 탭에 실제로 달리는 인원(제외 학생은 뺀 수)을 보여준다
+function updateNameCount() {
+  const n = activeEntries().length;
+  $('nameCount').textContent = n ? n + '명' : '';
 }
 $('clearExcludedBtn').onclick = () => { excluded = []; saveState({ excluded }); renderExcluded(); };
 
@@ -823,6 +974,7 @@ function renderCharGrid() {
     };
     charGrid.appendChild(chip);
   });
+  updateNameCount();
 }
 
 // ---------- 설정 이벤트 ----------
@@ -3478,9 +3630,8 @@ function makeChainDef() {
 
 function updateChainBtn() {
   const b = $('chainBtn');
-  b.textContent = chainMode ? `🔗 이어달리기 ${mapChain.length}/3` : '🔗 이어달리기';
-  b.style.borderColor = chainMode ? '#818cf8' : '';
-  b.style.color = chainMode ? '#c7d2fe' : '';
+  b.textContent = chainMode ? `이어달리기 ${mapChain.length}/3` : '이어달리기';
+  b.classList.toggle('on', chainMode);
 }
 
 function renderMapGrid() {
@@ -3490,8 +3641,9 @@ function renderMapGrid() {
     const b = document.createElement('button');
     const chainIdx = chainMode ? mapChain.indexOf(id) : -1;
     b.className = 'map-btn' + ((chainMode ? chainIdx >= 0 : mapChoice === id) ? ' active' : '');
-    b.innerHTML = `<span class="m-emoji">${emoji}</span>${name}` +
-      (chainIdx >= 0 ? ` <b style="color:#fbbf24">${chainIdx + 1}</b>` : '');
+    b.innerHTML = `<span class="m-emoji">${emoji}</span><span class="m-name"></span>` +
+      (chainIdx >= 0 ? `<b class="m-order">${chainIdx + 1}</b>` : '');
+    b.querySelector('.m-name').textContent = name;
     // 이어달리기 모드에서는 기본 맵만 순서대로 담을 수 있다 (다시 누르면 뺀다)
     const chainable = !deletable && id !== 'random';
     if (chainMode && !chainable) b.style.opacity = '0.35';
@@ -3510,8 +3662,8 @@ function renderMapGrid() {
     };
     if (deletable) {
       const del = document.createElement('span');
-      del.textContent = ' ✕';
-      del.style.cssText = 'color:#e53e3e;font-weight:900;cursor:pointer;';
+      del.textContent = '✕';
+      del.className = 'm-del';
       del.title = '이 맵 삭제';
       del.onclick = ev => {
         ev.stopPropagation();
@@ -3540,30 +3692,36 @@ $('chainBtn').onclick = () => {
 };
 
 // ---------- 미니맵 미리보기 ----------
+const miniOff = document.createElement('canvas');   // 코스 전체를 먼저 그려 두는 화면 밖 캔버스
+// 미리보기 칸의 실제 픽셀 크기 (설정 화면이 숨겨져 있으면 0)
+function miniSize() {
+  const stage = $('miniMap').parentElement;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  return { vw: Math.round(stage.clientWidth * dpr), vh: Math.round(stage.clientHeight * dpr), dpr };
+}
 function renderMinimap() {
-  const mc = $('miniMap'), mx = mc.getContext('2d');
-  mx.clearRect(0, 0, mc.width, mc.height);
-  mx.fillStyle = '#0d1016';
-  mx.fillRect(0, 0, mc.width, mc.height);
-  mx.textAlign = 'center'; mx.textBaseline = 'middle';
+  const view = $('miniMap'), empty = $('miniEmpty');
+  const { vw, vh, dpr } = miniSize();
+  if (!vw || !vh) return;
+  if (view.width !== vw || view.height !== vh) { view.width = vw; view.height = vh; }
+  const vx = view.getContext('2d');
+  vx.clearRect(0, 0, vw, vh);
+  empty.style.display = 'none';
+  const showEmpty = (mark, text) => {
+    empty.firstElementChild.textContent = mark;
+    empty.lastElementChild.textContent = text;
+    empty.style.display = 'flex';
+  };
   let def = null;
   if (chainMode) {
     if (mapChain.length < 2) {
-      mx.fillStyle = '#566070';
-      mx.font = '700 44px "Pretendard Variable", Pretendard, sans-serif';
-      mx.fillText('🔗', mc.width / 2, mc.height / 2 - 16);
-      mx.font = '600 13px "Pretendard Variable", Pretendard, sans-serif';
-      mx.fillText('이어달릴 맵을 2~3개 고르세요', mc.width / 2, mc.height / 2 + 34);
-      $('miniName').textContent = '🔗 이어달리기';
+      showEmpty(`${mapChain.length}/3`, '이어달릴 맵을 순서대로 2~3개 고르세요');
+      $('miniName').textContent = '이어달리기';
       return;
     }
     def = makeChainDef();
   } else if (mapChoice === 'random') {
-    mx.fillStyle = '#566070';
-    mx.font = '700 60px "Pretendard Variable", Pretendard, sans-serif';
-    mx.fillText('?', mc.width / 2, mc.height / 2 - 16);
-    mx.font = '600 13px "Pretendard Variable", Pretendard, sans-serif';
-    mx.fillText('매번 다른 맵이 나와요', mc.width / 2, mc.height / 2 + 34);
+    showEmpty('?', '매번 다른 맵이 나와요');
     $('miniName').textContent = '🎰 아무 맵이나!';
     return;
   } else {
@@ -3573,9 +3731,18 @@ function renderMinimap() {
   buildMap(def, true);   // 코스 모양만 빠르게 생성
   $('miniName').textContent = `${def.emoji || '🛠'} ${def.name}${def.secs === 'shuffle' ? ' · 매번 달라요' : ''}`;
   const H = finishY + 400;
-  const s = Math.min((mc.width - 14) / WORLD_W, (mc.height - 14) / H);
+  // 코스가 세로로 아주 길어서 한 줄로 그리면 실처럼 가늘어진다.
+  // 여러 조각으로 접어 나란히 놓되, 접어서 20% 넘게 커질 때만 조각 수를 늘린다.
+  const padX = 12 * dpr, padY = 28 * dpr, gap = 12 * dpr;
+  let strips = 1, s = 0;
+  for (let k = 1; k <= 4; k++) {
+    const sk = Math.min((vw - padX * 2 - gap * (k - 1)) / (k * WORLD_W), (vh - padY * 2) / (H / k));
+    if (sk > s * (k === 1 ? 1 : 1.2)) { strips = k; s = sk; }
+  }
+  miniOff.width = Math.ceil(WORLD_W * s);
+  miniOff.height = Math.ceil(H * s);
+  const mx = miniOff.getContext('2d');
   mx.save();
-  mx.translate((mc.width - WORLD_W * s) / 2, (mc.height - H * s) / 2);
   mx.scale(s, s);
   const bg = def.bg || DEFAULT_BG;
   const g = mx.createLinearGradient(0, 0, 0, H);
@@ -3757,7 +3924,28 @@ function renderMinimap() {
     mx.fillRect(x, finishY - 18, 60, 36);
   }
   mx.restore();
+  // 그려 둔 코스를 조각으로 잘라 왼쪽부터 차례로 놓는다
+  const segW = WORLD_W * s, segH = H * s / strips;
+  const x0 = (vw - segW * strips - gap * (strips - 1)) / 2, y0 = (vh - segH) / 2;
+  for (let i = 0; i < strips; i++) {
+    const dx = x0 + i * (segW + gap);
+    vx.save();
+    vx.beginPath(); vx.roundRect(dx, y0, segW, segH, 6 * dpr); vx.clip();
+    vx.drawImage(miniOff, 0, i * segH, segW, segH, dx, y0, segW, segH);
+    vx.restore();
+  }
+  const labelPx = Math.min(parseFloat(getComputedStyle(view).fontSize) * 0.85, 20) * dpr;
+  vx.fillStyle = '#9aa3b2';
+  vx.font = `600 ${labelPx}px "Pretendard Variable", Pretendard, sans-serif`;
+  vx.textAlign = 'center'; vx.textBaseline = 'middle';
+  vx.fillText('출발', x0 + segW / 2, y0 - 14 * dpr);
+  vx.fillText('도착', x0 + (strips - 1) * (segW + gap) + segW / 2, y0 + segH + 14 * dpr);
 }
+// 미리보기 칸 크기가 바뀌면(창 크기 조절 · 전체화면) 다시 그린다
+new ResizeObserver(() => {
+  const { vw, vh } = miniSize(), view = $('miniMap');
+  if (vw && vh && (view.width !== vw || view.height !== vh)) renderMinimap();
+}).observe($('miniMap').parentElement);
 
 // ---------- 참가자 스폰 ----------
 function spawnRunners(entries) {
@@ -7895,6 +8083,28 @@ function resizeCanvas() {
 }
 window.addEventListener('resize', resizeCanvas);
 
+// ---------- 설정 화면 탭 · 키보드 ----------
+document.querySelectorAll('.tab-btn').forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x === b));
+    document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === b.dataset.tab));
+  };
+});
+// 마우스 · 터치로 누른 버튼은 포커스를 풀어 둔다 (곧바로 Enter로 출발할 수 있게)
+setupScreen.addEventListener('click', e => {
+  if (e.detail > 0 && e.target.closest('button, .check-item')) document.activeElement.blur();
+});
+// Enter: 입력 칸이나 다른 버튼에 포커스가 없을 때 출발. Ctrl+Enter: 어디서든 출발
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.repeat || setupScreen.style.display === 'none') return;
+  const el = document.activeElement;
+  const free = !el || el === document.body || el === $('startBtn') || el.type === 'checkbox';
+  if (!free && !e.ctrlKey && !e.metaKey) return;
+  e.preventDefault();
+  $('startBtn').click();
+});
+if (!nameInput.value.trim()) nameInput.focus();
+
 $('startBtn').onclick = () => {
   const entries = activeEntries();
   const total = entries.reduce((a, e) => a + e.count, 0);
@@ -7903,6 +8113,7 @@ $('startBtn').onclick = () => {
     return;
   }
   if (total > 60) { alert('캐릭터가 60개를 넘어요! 조금 줄여주세요.'); return; }
+  if (chainMode && mapChain.length < 2) { alert('이어달릴 맵을 2개 이상 골라주세요!'); return; }
   assignChars(entries.map(e => e.name));
   startRace(entries);
 };
