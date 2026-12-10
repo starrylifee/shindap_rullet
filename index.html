@@ -353,6 +353,7 @@
   #topBar {
     position: absolute; top: 10px; left: 50%; transform: translateX(-50%);
     display: flex; gap: 8px; z-index: 10; flex-wrap: wrap; justify-content: center;
+    width: max-content; max-width: calc(100vw - 20px);   /* 좁은 창에서도 한 줄 (줄이 넘어가면 맵 이름표를 가린다) */
   }
   .game-btn {
     background: rgba(15,18,24,0.72); border: 1px solid rgba(255,255,255,0.14);
@@ -365,6 +366,15 @@
   }
   .game-btn:hover { background: rgba(30,34,44,0.85); border-color: rgba(255,255,255,0.25); }
   .game-btn.toggled { background: rgba(91,108,255,0.3); border-color: #5b6cff; color: #ccd3ff; }
+  /* 쉬는 중인 버튼: 바탕은 그대로 두고 글자만 흐리게 (바탕까지 흐리면 뒤의 구슬 이름표가 비친다) */
+  .game-btn:disabled, .game-btn:disabled:hover {
+    color: rgba(232,234,240,0.35); background: rgba(15,18,24,0.72); border-color: rgba(255,255,255,0.14); cursor: default;
+  }
+  @media (max-width: 1100px) {
+    /* 좁은 창: 버튼 줄이 왼쪽 순위판 밑으로 들어가지 않게 간격을 줄인다 */
+    #topBar { gap: 5px; }
+    .game-btn { padding: 8px 10px; }
+  }
   #mapLabel {
     position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
     z-index: 9; background: rgba(15,18,24,0.6); border: 1px solid rgba(255,255,255,0.1);
@@ -678,6 +688,7 @@
   <div id="topBar">
     <button class="game-btn" id="viewBtn">와이드</button>
     <button class="game-btn" id="speedBtn">빨리감기</button>
+    <button class="game-btn" id="shakeBtn" title="사이에 끼어 안 빠지는 구슬이 있을 때 판을 크게 흔듭니다">흔들기</button>
     <button class="game-btn" id="skipBtn">결과 바로보기</button>
     <button class="game-btn" id="soundBtn">소리 켬</button>
     <button class="game-btn" id="bgmBtn">♪ BGM 켬</button>
@@ -765,6 +776,10 @@ const RUBBER_BRAKE = 0.18;    // 선두 감속 최대 비율
 const RUBBER_BOOST = 0.42;    // 후미 가속 최대 비율
 const RUBBER_RANGE = 1600;    // 평균에서 이 거리만큼 벌어지면 최대 효과
 const RESTITUTION = 0.45;
+// 끼임 감시: 구슬이 끼어서 경기가 끝나지 않는 일을 막는다
+const JAM_RADIUS = 150;       // 이 반경 안에서만 맴돌면 끼인 것으로 본다
+const JAM_SHAKE_SEC = 12;     // 그 상태로 12초 동안 조금도 못 내려가면 → 그 구슬만 크게 흔든다
+const JAM_GHOST_SEC = 25;     // 25초 동안 더 내려가지 못하면 잠깐 장애물을 통과시킨다
 const RUNNER_R = 17;
 const L = 45, R = WORLD_W - 45;
 const EMOJI_POOL = ['🐰','🐶','🐱','🦊','🐻','🐼','🐨','🐯','🦁','🐮','🐷','🐸','🐵','🐤','🐧','🦉','🦄','🐢','🐙','🦖','🐳','🦋','🐞','🐿️','🦔','🐹','🐭','🐦','🦕','🐬','🦩','🦜'];
@@ -1533,6 +1548,8 @@ class Runner {
     this.r = RUNNER_R;
     this.finished = false; this.rank = 0;
     this.stuckTime = 0;
+    this.jamX = x; this.jamY = y; this.jamT = 0;   // 끼임 감시: 기준 자리와 그 근처에 머문 시간
+    this.bestY = y; this.lagT = 0;                 // 가장 아래까지 내려간 지점과 그 뒤로 흐른 시간
     this.spin = Math.random() * Math.PI * 2;
     this.holeCd = 0;        // 블랙홀에서 내뱉어진 뒤 잠깐 면역
     this.swallowed = false; // 블랙홀에 삼켜짐 (분신만)
@@ -2216,8 +2233,10 @@ function secGates(y, rows = 3) {
     const gapX = 170 + Math.random() * (WORLD_W - 500);
     const yy = y + 100 + i * 300;
     // 문 쪽으로 기울여서 공이 저절로 굴러 들어가게
-    walls.push(new Wall(L, yy - 34, gapX, yy + 14, 14));
-    walls.push(new Wall(gapX + 160, yy + 14, R, yy - 34, 14));
+    const left = new Wall(L, yy - 34, gapX, yy + 14, 14);
+    const right = new Wall(gapX + 160, yy + 14, R, yy - 34, 14);
+    left.gateRow = right.gateRow = yy;   // 선풍기 배치에서 이 높이를 피한다
+    walls.push(left, right);
   }
   return y + 100 + rows * 300;
 }
@@ -2629,7 +2648,8 @@ function secOceanAbyss(y) {
   anglerFish.push(new AnglerFish(R - 102, y + 245, 124, -1));
   seaweeds.push(new SeaweedRamp(L, y + 70, 365, y + 295, 16, 12, 2.8));
   seaweeds.push(new SeaweedRamp(R, y + 495, 425, y + 675, 16, 12, 2.8));
-  jellyFish.push(new JellyFish(235, y + 735, 58, 250));
+  // 촉수를 짧게: 길면 바로 아래 아귀 등 위를 덮어, 아귀와 벽 사이에 빠진 구슬이 못 나온다
+  jellyFish.push(new JellyFish(235, y + 735, 58, 165));
   anglerFish.push(new AnglerFish(L + 102, y + 1140, 120, 1));
   corals.push(new Coral(R, y + 995, -1, 0.94, '#fb7185'));
   // 마지막 중앙 전기 해파리 관문
@@ -3453,6 +3473,8 @@ function buildMap(mapDef, previewOnly) {
         const fx = fSide === 1 ? L + 30 : R - 30;
         const fyy = 900 + Math.random() * Math.max(400, fy - 1900);
         if (fans.some(f => Math.abs(f.y - fyy) < 500)) continue;
+        // 좁은 문 높이는 피한다: 바람이 구슬을 완만한 경사 위로 계속 되밀어 문을 못 지나간다
+        if (walls.some(w => w.gateRow && Math.abs(w.gateRow - 48 - fyy) < 175)) continue;
         fans.push(new Fan(fx, fyy, fSide));
         fPlaced++;
       }
@@ -4170,12 +4192,14 @@ let uniqueFinish = [];   // 학생(이름) 단위 도착 순서
 let raceWinners = [];    // 이번 판 당첨자 이름들
 let raceWinStartRank = 1; // 당첨 구간이 시작되는 등수 (표시용)
 let raceToken = 0;       // 판 구분용 (지연 콜백이 다음 판을 침범하지 않게)
+let simT = 0;            // 경기 안에서 흐른 시간(초) — 물결·촉수 흔들림 기준 (빨리감기·결과 바로보기에서도 똑같이 흐른다)
 let raceRunning = false;
 let winnerDeclared = false;
 let resultShown = false;
 
 function stepPhysics(dt) {
   const sub = dt / SUBSTEPS;
+  simT += dt;
   spinners.forEach(s => {
     s.angle += s.omega * dt;
     if (s.reverseAfter) {
@@ -4471,7 +4495,7 @@ function stepPhysics(dt) {
             gm *= -0.45;
             r.vx *= 1 - 0.55 * sub;
             r.vy *= 1 - 0.75 * sub;
-            r.vx += Math.sin(performance.now() * 0.004 + r.y * 0.02) * 180 * sub;
+            r.vx += Math.sin(simT * 4 + r.y * 0.02) * 180 * sub;
           } else {
             gm *= 0.38;
             r.vx *= 1 - 0.45 * sub;
@@ -4485,7 +4509,7 @@ function stepPhysics(dt) {
         gm *= 0.84;
         r.vx *= 1 - 0.45 * sub;
         r.vy *= 1 - 0.45 * sub;
-        r.vx += Math.sin(performance.now() * 0.0018 + r.y * 0.01) * 55 * sub;
+        r.vx += Math.sin(simT * 1.8 + r.y * 0.01) * 55 * sub;
       }
       if (r.slowT > 0) {
         // 달팽이 감속: 중력을 줄이고 속도를 계속 깎는다
@@ -4530,7 +4554,7 @@ function stepPhysics(dt) {
           gm *= 0.60;
           r.vx *= 1 - 1.15 * sub;
           r.vy *= 1 - 1.15 * sub;
-          r.vx += Math.sin(performance.now() * 0.002 + r.y * 0.015) * 95 * sub;
+          r.vx += Math.sin(simT * 2 + r.y * 0.015) * 95 * sub;
           // 가끔 보글보글 가벼운 첨벙 튐 (역전 변수)
           if (r.waterJumpCd <= 0 && r.y > curWater.wz.y + 50 && r.y < curWater.wz.y + curWater.wz.h - 45 && Math.random() < 1.35 * sub) {
             r.vy -= 140 + Math.random() * 140;
@@ -5014,7 +5038,7 @@ function stepPhysics(dt) {
         }
         if (r.bittenBy) continue;
         // 바다맵 전기 해파리: 몸통·긴 촉수에 닿으면 전기충격(⚡)!
-        const nowS = performance.now() / 1000;
+        const nowS = simT;
         for (const jf of jellyFish) {
           if (r.y < jf.y - jf.r - 40 || r.y > jf.y + jf.tentLen + 60) continue;
           let zapped = false;
@@ -5162,7 +5186,50 @@ function stepPhysics(dt) {
         r.stuckTime = 0;
       }
     } else r.stuckTime = 0;
+    // 끼임 감시: 한자리만 맴돌면 그 구슬을 크게 흔들고, 그래도 오래 못 내려가면 잠깐 통과시킨다
+    if (!gateOpen) continue;
+    if (Math.hypot(r.x - r.jamX, r.y - r.jamY) > JAM_RADIUS) { r.jamX = r.x; r.jamY = r.y; r.jamT = 0; }
+    else r.jamT += dt;
+    if (r.y > r.bestY + 10) { r.bestY = r.y; r.lagT = 0; }
+    else r.lagT += dt;
+    // 느리게라도 내려가는 중이면(완만한 경사에 줄 선 구슬 등) 건드리지 않는다
+    if (r.jamT > JAM_SHAKE_SEC && r.lagT > JAM_SHAKE_SEC) { r.jamT = 0; shakeRunner(r); }
+    if (r.lagT > JAM_GHOST_SEC) {
+      r.lagT = 0;
+      r.ghostT = Math.max(r.ghostT, 1.6);
+      playGhostSound();
+      spawnFloatText(r.x, r.y - 28, '👻 끼임 탈출!', '#e9d5ff');
+    }
   }
+}
+
+// 구슬 하나를 크게 흔든다: 끼인 자리에서 튀어나오게 위쪽 · 좌우로 세게 튕긴다
+function shakeRunner(r) {
+  const dir = Math.random() < 0.5 ? -1 : 1;
+  r.vx = dir * (480 + Math.random() * 420);
+  r.vy = -(560 + Math.random() * 380);
+  r.stuckTime = 0;
+}
+
+// 흔들기 버튼: 달리는 구슬을 한꺼번에 크게 흔든다 (사이에 끼어 안 빠지는 구슬 빼내기)
+function shakeAll() {
+  for (const r of runners) {
+    if (!r.finished) shakeRunner(r);
+  }
+  camShake = 1;
+  beep(70, 0.4, 'sawtooth', 0.22);
+  beep(110, 0.28, 'square', 0.12, 0.06);
+}
+
+// 끝까지 못 내려온 구슬은 그때까지 내려온 순서대로 도착 처리한다 (결과에서 빠지는 학생이 없게)
+function finishStragglers() {
+  runners.filter(r => !r.finished).sort((a, b) => b.y - a.y).forEach(r => {
+    r.finished = true;
+    r.rank = ++finishedCount;
+    if (!uniqueFinish.includes(r.name)) uniqueFinish.push(r.name);
+  });
+  updateLiveRank();
+  checkWinner();
 }
 
 // ==========================================================
@@ -5783,7 +5850,7 @@ function drawMap() {
   for (const cr of corals) drawCoral(cr);
   for (const sw of seaweeds) drawSeaweedRamp(sw, now);
   for (const af of anglerFish) drawAnglerFish(af, now);
-  for (const jf of jellyFish) drawJellyFish(jf, now);
+  for (const jf of jellyFish) drawJellyFish(jf, simT);   // 촉수는 충돌 판정과 같은 시계로 그린다
   // 복싱맵 스프링 펀치 · 신발 부스터 · 복싱 장갑
   for (const sb of shoeBoosters) drawShoeBooster(sb, now);
   for (const bg of boxingGloves) drawBoxingGloveItem(bg, now);
@@ -8136,6 +8203,7 @@ function startRace(entries, forcedMap) {
   buildMap(forcedMap || pickMap());
   spawnRunners(entries);
   raceToken++;
+  simT = 0;
   finishedCount = 0;
   uniqueFinish = [];
   raceWinners = [];
@@ -8171,7 +8239,15 @@ $('skipBtn').onclick = () => {
   gateOpen = true;
   let guard = 60 * 180;
   while (finishedCount < runners.length && guard-- > 0) stepPhysics(DT);
+  if (finishedCount < runners.length) finishStragglers();
   if (!resultShown) { $('winnerOverlay').style.display = 'none'; showResults(); }
+};
+// 흔들기: 연타해도 구슬이 계속 떠 있지 않게 1.5초 쉬었다가 다시 누를 수 있다
+$('shakeBtn').onclick = () => {
+  if (!raceRunning || resultShown) return;
+  shakeAll();
+  $('shakeBtn').disabled = true;
+  setTimeout(() => { $('shakeBtn').disabled = false; }, 1500);
 };
 $('homeBtn').onclick = goHome;
 $('toSetupBtn').onclick = goHome;
