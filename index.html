@@ -411,8 +411,9 @@
     position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
     display:flex; align-items:center; gap:8px; z-index:9; width:max-content; max-width:96vw;
   }
-  #originalBtn { padding:6px 13px; border-radius:999px; white-space:nowrap; background:#352768; border-color:#bda7ff; color:white; }
-  #originalBtn:hover { background:#6248bb; }
+  #originalBtn, #previewOriginalBtn { padding:6px 13px; border-radius:999px; white-space:nowrap; background:#352768; border-color:#bda7ff; color:white; }
+  #previewOriginalBtn { font-size:.95em; padding:.4em .9em; }
+  #originalBtn:hover, #previewOriginalBtn:hover { background:#6248bb; }
   #mapLabel {
     z-index: 9; background: rgba(15,18,24,0.6); border: 1px solid rgba(255,255,255,0.1);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
@@ -628,7 +629,10 @@
 
     <!-- 미리보기 -->
     <section class="panel" id="miniWrap">
-      <div class="panel-head"><h2>미리보기</h2></div>
+      <div class="panel-head">
+        <h2>미리보기</h2>
+        <button class="game-btn" id="previewOriginalBtn" hidden aria-haspopup="dialog">원작 보기</button>
+      </div>
       <div class="mini-stage">
         <canvas id="miniMap"></canvas>
         <div id="miniEmpty"><b>?</b><span></span></div>
@@ -834,7 +838,7 @@
   <div><button id="orbitBack">돌아가기</button><button id="orbitLaunch" autofocus>출발하기</button></div>
 </dialog>
 <dialog id="originalDialog" aria-labelledby="originalTitle">
-  <header><strong id="originalTitle">학생 원작</strong><select id="originalSelect" aria-label="원작 맵 선택"></select><small>경기 일시정지</small></header>
+  <header><strong id="originalTitle">학생 원작</strong><select id="originalSelect" aria-label="원작 맵 선택"></select><small id="originalPaused">경기 일시정지</small></header>
   <div id="originalPaper" tabindex="0" title="사진을 누르면 확대하거나 축소할 수 있어요">
     <img id="originalSketch" alt="학생이 그린 코스 원본">
     <img id="originalRules" alt="학생이 손으로 쓴 설명" hidden>
@@ -4050,6 +4054,8 @@ function renderMapTabs() {
 // keepPreview: 탭만 바꿀 때는 미리보기를 다시 그리지 않는다
 function renderMapGrid(keepPreview) {
   renderMapTabs();
+  const selected = chainMode ? mapChain : [mapChoice];
+  prepareOriginals($('previewOriginalBtn'), selected.map(id => MAPS.find(m => m.id === id)));
   const grid = $('mapGrid');
   grid.innerHTML = '';
   grid.classList.toggle('grouped', mapTab !== 'all');
@@ -8595,7 +8601,7 @@ setupScreen.addEventListener('click', e => {
 });
 // Enter: 입력 칸이나 다른 버튼에 포커스가 없을 때 출발. Ctrl+Enter: 어디서든 출발
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || e.repeat || setupScreen.style.display === 'none' || $('orbitGuide').open) return;
+  if (e.key !== 'Enter' || e.repeat || setupScreen.style.display === 'none' || $('orbitGuide').open || originalDialog.open) return;
   const el = document.activeElement;
   const free = !el || el === document.body || el === $('startBtn') || el.type === 'checkbox';
   if (!free && !e.ctrlKey && !e.metaKey) return;
@@ -8635,12 +8641,19 @@ const originals = {
   st_milkmilk: ['originals/milk.jpg', 'originals/milk-rules.jpg']
 };
 const originalSelect = $('originalSelect');
-function prepareOriginals(map) {
-  const maps = (map.chain || [map]).filter(m => originals[m.id]);
-  $('originalBtn').hidden = !maps.length;
+function prepareOriginals(button, selected) {
+  const maps = selected.filter(m => m && originals[m.id]);
+  button.hidden = !maps.length;
+  button.onclick = maps.length ? () => openOriginals(maps, button === $('originalBtn')) : null;
+}
+function openOriginals(maps, duringRace) {
+  $('originalPaused').hidden = !duringRace;
+  $('originalClose').textContent = duringRace ? '계속하기' : '닫기';
   originalSelect.hidden = maps.length < 2;
   originalSelect.replaceChildren(...maps.map(m => new Option(m.name.replace(/^\(학생\)\s*/, ''),m.id)));
-  if (maps.length) originalSelect.onchange();
+  originalSelect.onchange();
+  originalDialog.showModal();
+  if (duringRace && recActive && recorder?.state === 'recording') recorder.pause();
 }
 originalSelect.onchange = () => {
   const [sketch, rules] = originals[originalSelect.value];
@@ -8662,11 +8675,6 @@ function showOriginal(rules) {
   $('showSketch').setAttribute('aria-pressed', String(!rules));
   zoomOriginal(false);
 }
-$('originalBtn').onclick = () => {
-  showOriginal(false);
-  originalDialog.showModal();
-  if (recActive && recorder?.state === 'recording') recorder.pause();
-};
 $('showSketch').onclick = () => showOriginal(false);
 $('showRules').onclick = () => showOriginal(true);
 $('originalZoom').onclick = paper.onclick = () => zoomOriginal(!paper.classList.contains('zoom'));
@@ -8692,7 +8700,7 @@ function startRace(entries, forcedMap) {
 }
 
 function launchRace(entries, map) {
-  prepareOriginals(map);
+  prepareOriginals($('originalBtn'), map.chain || [map]);
   setupScreen.style.display = 'none';
   gameScreen.style.display = 'block';
   $('winnerOverlay').style.display = 'none';
