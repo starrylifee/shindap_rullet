@@ -407,8 +407,13 @@
     #topBar { gap: 5px; }
     .game-btn { padding: 8px 10px; }
   }
-  #mapLabel {
+  #mapCaption {
     position: absolute; top: 58px; left: 50%; transform: translateX(-50%);
+    display:flex; align-items:center; gap:8px; z-index:9; width:max-content; max-width:96vw;
+  }
+  #originalBtn { padding:6px 13px; border-radius:999px; white-space:nowrap; background:#352768; border-color:#bda7ff; color:white; }
+  #originalBtn:hover { background:#6248bb; }
+  #mapLabel {
     z-index: 9; background: rgba(15,18,24,0.6); border: 1px solid rgba(255,255,255,0.1);
     -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
     border-radius: 999px; padding: 3px 16px; font-size: 12.5px; font-weight: 600; color: #c3c9d5;
@@ -727,7 +732,10 @@
     <button class="game-btn" id="bgmBtn">♪ BGM 켬</button>
     <button class="game-btn" id="homeBtn">처음으로</button>
   </div>
-  <div id="mapLabel"></div>
+  <div id="mapCaption">
+    <div id="mapLabel"></div>
+    <button class="game-btn" id="originalBtn" hidden aria-haspopup="dialog">원작 보기</button>
+  </div>
   <div id="rankPanel">
     <h3>실시간 순위</h3>
     <ol id="rankList"></ol>
@@ -795,7 +803,24 @@
 
 <style>
 #orbitGuide { margin:auto; padding:14px; border:1px solid #897ada; border-radius:22px; color:white; background:#121433; text-align:center; box-shadow:0 16px 80px #06082399; }
-#orbitGuide::backdrop { background:#060922d9; backdrop-filter:blur(5px); }
+#orbitGuide::backdrop, #originalDialog::backdrop { background:#060922d9; backdrop-filter:blur(5px); }
+#originalDialog { margin:auto; padding:12px; background:#13152c; border:1px solid #66588c; border-radius:18px; color:white; width:min(94vw, 78dvh); max-height:96dvh; }
+#originalDialog header, #originalDialog footer { display:flex; align-items:center; justify-content:space-between; gap:5px; }
+#originalDialog header { padding:2px 4px 10px; font-size:16px; }
+#originalDialog small { color:#c5bddf; }
+#originalDialog button { padding:8px 12px; border-radius:10px; font-weight:700; font-size:14px; color:white; background:#292c47; border:0; cursor:pointer; }
+#originalDialog button[aria-pressed=true] { background:#694bc2; }
+#originalDialog #originalClose { background:#99e8ff; color:#111738; }
+#originalPaper { display:block; overflow:auto; height:min(75dvh,117vw); margin-bottom:10px; background:#0a0b1b; border-radius:10px; cursor:zoom-in; }
+#originalPaper img { display:block; margin:auto; height:100%; width:100%; object-fit:contain; }
+#originalPaper img[hidden] { display:none; }
+#originalPaper.zoom { cursor:zoom-out; }
+#originalPaper.zoom img { height:auto; width:max(150%, 850px); max-width:none; }
+#originalSelect { font:inherit; color:white; background:#292c47; border:0; padding:4px; border-radius:6px; }
+@media(max-width:600px) {
+  #originalDialog button { padding:8px; }
+  #mapCaption { top:100px; z-index:11; }
+}
 #orbitGuide[open] { animation:guidePop .23s ease-out; }
 @keyframes guidePop { from { transform:scale(.76); opacity:0 } 75% { transform:scale(1.025) } }
 @media (prefers-reduced-motion:reduce) { #orbitGuide[open] { animation:none } }
@@ -807,6 +832,19 @@
   <strong id="orbitTitle">블랙홀 탐험 · 학생이 그린 특별 규칙</strong>
   <img src="orbit-rules.png" loading="lazy" alt="학생 손그림 규칙. 고리는 튕김, 이중 고리는 2초 정지, 삼각형은 8초 정지, 톱니는 감속. 화살표를 따라 블랙홀을 통과하고 투명 터널에서 가속해요.">
   <div><button id="orbitBack">돌아가기</button><button id="orbitLaunch" autofocus>출발하기</button></div>
+</dialog>
+<dialog id="originalDialog" aria-labelledby="originalTitle">
+  <header><strong id="originalTitle">학생 원작</strong><select id="originalSelect" aria-label="원작 맵 선택"></select><small>경기 일시정지</small></header>
+  <div id="originalPaper" tabindex="0" title="사진을 누르면 확대하거나 축소할 수 있어요">
+    <img id="originalSketch" alt="학생이 그린 코스 원본">
+    <img id="originalRules" alt="학생이 손으로 쓴 설명" hidden>
+  </div>
+  <footer>
+    <button id="showSketch" aria-pressed="true">코스</button>
+    <button id="showRules" aria-pressed="false">설명</button>
+    <button id="originalZoom">확대</button>
+    <button id="originalClose" autofocus>계속하기</button>
+  </footer>
 </dialog>
 <script>
 'use strict';
@@ -8521,6 +8559,7 @@ let lastTime = 0, rafId = 0;
 let lastRankT = 0;
 function loop(ts) {
   rafId = requestAnimationFrame(loop);
+  if ($('originalDialog').open) { lastTime = ts; return; }
   if (!lastTime) lastTime = ts;
   let dt = Math.min(0.05, (ts - lastTime) / 1000);
   lastTime = ts;
@@ -8585,9 +8624,63 @@ function pickMap() {
   return all.find(m => m.id === mapChoice) || MAPS[0];
 }
 
+const originalDialog = $('originalDialog');
+const paper = $('originalPaper');
+const originals = {
+  st_orbit: ['originals/orbit.jpg', 'orbit-rules.png'],
+  st_mutella: ['originals/mutella.jpg'],
+  st_boxing: ['originals/boxing.jpg'],
+  st_ocean: ['originals/ocean.jpg'],
+  st_waterpark: ['originals/water.jpg', 'originals/water-rules.jpg'],
+  st_milkmilk: ['originals/milk.jpg', 'originals/milk-rules.jpg']
+};
+const originalSelect = $('originalSelect');
+function prepareOriginals(map) {
+  const maps = (map.chain || [map]).filter(m => originals[m.id]);
+  $('originalBtn').hidden = !maps.length;
+  originalSelect.hidden = maps.length < 2;
+  originalSelect.replaceChildren(...maps.map(m => new Option(m.name.replace(/^\(학생\)\s*/, ''),m.id)));
+  if (maps.length) originalSelect.onchange();
+}
+originalSelect.onchange = () => {
+  const [sketch, rules] = originals[originalSelect.value];
+  $('originalTitle').textContent = originalSelect.hidden ? originalSelect.selectedOptions[0].text + ' · 학생 원작' : '학생 원작';
+  $('originalSketch').src = sketch;
+  if (rules) $('originalRules').src = rules;
+  $('showRules').hidden = $('showSketch').hidden = !rules;
+  showOriginal(false);
+};
+function zoomOriginal(zoom) {
+  paper.classList.toggle('zoom', zoom);
+  $('originalZoom').textContent = zoom ? '축소' : '확대';
+  paper.scrollTo(0,0);
+}
+function showOriginal(rules) {
+  $('originalSketch').hidden = rules;
+  $('originalRules').hidden = !rules;
+  $('showRules').setAttribute('aria-pressed', String(rules));
+  $('showSketch').setAttribute('aria-pressed', String(!rules));
+  zoomOriginal(false);
+}
+$('originalBtn').onclick = () => {
+  showOriginal(false);
+  originalDialog.showModal();
+  if (recActive && recorder?.state === 'recording') recorder.pause();
+};
+$('showSketch').onclick = () => showOriginal(false);
+$('showRules').onclick = () => showOriginal(true);
+$('originalZoom').onclick = paper.onclick = () => zoomOriginal(!paper.classList.contains('zoom'));
+$('originalClose').onclick = () => originalDialog.close();
+originalDialog.onclose = () => {
+  if (recActive && recorder?.state === 'paused') recorder.resume();
+};
+
+function hasOrbit(map) {
+  return map.id === 'st_orbit' || map.chain?.some(d => d.id === 'st_orbit');
+}
 function startRace(entries, forcedMap) {
   const map = forcedMap || pickMap();
-  if (map.id === 'st_orbit' || map.chain?.some(d => d.id === 'st_orbit')) {
+  if (hasOrbit(map)) {
     const guide = $('orbitGuide');
     guide.oncancel = () => { if (gameScreen.style.display === 'block') goHome(); };
     $('orbitBack').onclick = () => { guide.close(); if (gameScreen.style.display === 'block') goHome(); };
@@ -8599,6 +8692,7 @@ function startRace(entries, forcedMap) {
 }
 
 function launchRace(entries, map) {
+  prepareOriginals(map);
   setupScreen.style.display = 'none';
   gameScreen.style.display = 'block';
   $('winnerOverlay').style.display = 'none';
