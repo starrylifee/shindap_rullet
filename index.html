@@ -793,6 +793,21 @@
   <canvas id="confettiCanvas"></canvas>
 </div>
 
+<style>
+#orbitGuide { margin:auto; padding:14px; border:1px solid #897ada; border-radius:22px; color:white; background:#121433; text-align:center; box-shadow:0 16px 80px #06082399; }
+#orbitGuide::backdrop { background:#060922d9; backdrop-filter:blur(5px); }
+#orbitGuide[open] { animation:guidePop .23s ease-out; }
+@keyframes guidePop { from { transform:scale(.76); opacity:0 } 75% { transform:scale(1.025) } }
+@media (prefers-reduced-motion:reduce) { #orbitGuide[open] { animation:none } }
+#orbitGuide img { display:block; width:min(84vw, 56dvh, 680px); height:auto; border-radius:12px; margin:10px auto; }
+#orbitGuide button { border:0; border-radius:14px; font-size:17px; font-weight:800; padding:12px 24px; background:#89e5ff; color:#111738; cursor:pointer; }
+#orbitGuide button:first-child { background:transparent; color:#dddafa; }
+</style>
+<dialog id="orbitGuide" aria-labelledby="orbitTitle">
+  <strong id="orbitTitle">블랙홀 탐험 · 학생이 그린 특별 규칙</strong>
+  <img src="orbit-rules.png" loading="lazy" alt="학생 손그림 규칙. 고리는 튕김, 이중 고리는 2초 정지, 삼각형은 8초 정지, 톱니는 감속. 화살표를 따라 블랙홀을 통과하고 투명 터널에서 가속해요.">
+  <div><button id="orbitBack">돌아가기</button><button id="orbitLaunch" autofocus>출발하기</button></div>
+</dialog>
 <script>
 'use strict';
 /* ==========================================================
@@ -2006,6 +2021,7 @@ let corals = [], seaweeds = [], anglerFish = [], jellyFish = [];
 let oceanZones = [], oceanFish = [], oceanBubbles = [];
 let springPunches = [], shoeBoosters = [], boxingGloves = [], boxingZones = [];
 let spaceWormholes = [], gravityZones = [], spaceUFOs = [], spacePlanets = [], spaceZones = [];
+let orbitCourses = [];
 let gateWalls = [], gateOpen = false;
 let finishY = 5000;
 let particles = [];   // 월드 좌표 파티클 (블록 깨질 때)
@@ -2695,6 +2711,127 @@ function secOceanAbyss(y) {
 }
 
 // ── 5) (학생) 복싱맵: 빙판길(하늘+노랑 미끄럼틀) · 스프링 펀치(띠용~) · 신발 부스터(빨라져요) · 복싱 장갑(주변 공 밀어내기)! ──
+// 학생 도안 위쪽 갈림길 → 오른쪽 낙하 → 왼쪽 투명 터널
+function secOrbit(y) {
+  const rail = (a,b,c,d,boost=false) =>
+    walls.push(new Wall(a,y+b,c,y+d,16,boost ? 'orbitBoost' : 'spaceRail'));
+  rail(L,30,310,240); rail(R,30,590,240);
+  rail(456,320,305,545); rail(456,320,580,480);
+  rail(L,570,224,775); rail(R,640,518,905);
+  rail(374,805,234,1035); rail(405,1090,622,1270);
+  rail(L,1190,700,1580,true);
+  rail(R,1710,608,1920); rail(525,1980,682,2180);
+  rail(L,1820,280,2090); rail(365,2250,186,2440);
+  rail(R,2350,625,2570); rail(380,2580,555,2740);
+  rail(R,2760,506,2990,true); rail(L,2730,305,2990);
+  const nodes = [];
+  const add = (x,h,color,label,effect,r=46) => nodes.push({x,y:y+h,color,label,effect,r});
+  add(601,600,'#ff73c1','2초',2);
+  add(265,652,'#a5dfff','↓','warp',53);
+  add(697,1370,'#ffffff','↷','exit');
+  add(509,1308,'#b08aff','2초',2);
+  add(401,1890,'#ed558d','⚙','slow',67);
+  add(741,2135,'#ffbc90','△','eight',56);
+  add(755,2310,'#ff73c1','↓','warp',48);
+  add(592,2480,'#ffffff','↶','exit');
+  add(250,2640,'#ff73c1','◎','bounce');
+  orbitCourses.push({nodes, tube:y+3080});
+  return y+3430;
+}
+
+function tubeDrop(t) { return 164*t*t - 54*t; }
+function stepOrbit(r, dt) {
+  if (r.orbitWait) {
+    r.orbitWait = Math.max(0,r.orbitWait-dt);
+    r.vx = r.vy = 0;
+    return true;
+  }
+  if (r.orbitRide) {
+    const ride = r.orbitRide;
+    const t = Math.min(1, ride.t += dt*1.35);
+    r.x = t < 0 ? 450+(ride.x-450)*(-t/.26) : 450-320*t;
+    r.y = ride.y+(t < 0 ? t*300 : tubeDrop(t));
+    if (t === 1) { r.orbitRide = null; r.vx = -90; r.vy = 650; }
+    return true;
+  }
+  for (const {nodes,tube} of orbitCourses) {
+    if (r.y >= tube-78 && r.y < tube && r.vy >= 0) {
+      r.orbitRide = {x:r.x,y:tube,t:-.26};
+      r.vx = r.vy = 0;
+      return true;
+    }
+    for (const n of nodes) {
+      if (n.effect === 'exit' || Math.abs(r.y-n.y)>n.r+r.r ||
+          Math.hypot(r.x-n.x,r.y-n.y)>n.r+r.r || r.orbitSeen?.has(n)) continue;
+      // 같은 구슬이 같은 장치에서 계속 멈추거나 튕기지 않도록 한다.
+      (r.orbitSeen ||= new Set()).add(n);
+      burstParticles(n.x,n.y,n.color,12);
+      if (n.effect === 'warp') {
+        const out = nodes[nodes.indexOf(n)+1];
+        r.x = out.x; r.y = out.y;
+        r.vx = out.label === '↷' ? 340 : -340; r.vy = 150;
+        r.warpGlowT = .55;
+        burstParticles(r.x,r.y,out.color,12);
+      } else if (n.effect === 'slow') {
+        r.slowT = 2.5; r.vx *= .35; r.vy *= .35;
+      } else if (n.effect === 'bounce') {
+        r.vx = 330; r.vy = -660;
+      } else {
+        r.orbitWait = n.effect === 'eight' ? 8 : 2;
+        r.vx = r.vy = 0;
+        return true;
+      }
+      break;
+    }
+  }
+  return false;
+}
+
+function drawOrbit(c,now,mini=false) {
+  for (const {nodes,tube} of orbitCourses) {
+    c.save();
+    c.lineCap = 'round'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    for (const n of nodes) {
+      c.save(); c.translate(n.x,n.y);
+      const ring = (radius,width,color) => {
+        c.beginPath(); c.arc(0,0,radius,0,Math.PI*2);
+        c.strokeStyle=color; c.lineWidth=width; c.stroke();
+      };
+      c.shadowColor=n.color; c.shadowBlur=mini ? 0 : 13;
+      ring(n.r,mini ? 24 : 8,n.color);
+      c.fillStyle='#090924'; c.fill(); c.shadowBlur=0;
+      if (n.effect === 2 || n.effect === 'bounce') ring(n.r-12,4,n.color);
+      if (n.effect === 'warp' || n.effect === 'exit') {
+        c.save(); c.rotate((n.effect==='warp'?1:-1)*now*2);
+        c.setLineDash([38,18]); ring(n.r+10,3,n.color); c.restore();
+      }
+      if (n.effect==='slow') c.rotate(now*.65);
+      c.fillStyle=n.color;
+      c.font='900 '+(n.effect==='slow'?96:n.effect===2?28:54)+'px sans-serif';
+      c.fillText(n.label,0,2);
+      if (n.effect==='eight') {
+        c.font='bold 24px sans-serif'; c.fillText('8초',0,81);
+      }
+      c.restore();
+    }
+    c.translate(0,tube);
+    c.beginPath(); c.moveTo(450,0); c.quadraticCurveTo(290,-27,130,110);
+    for (const [width,color] of [[78,'#baf5ff44'],[70,'#16446633'],[59,'#387b9a66']]) {
+      c.lineWidth=width; c.strokeStyle=color; c.stroke();
+    }
+    c.fillStyle='#ddffff'; c.font='bold 36px sans-serif';
+    for(let i=0;i<4;i++) {
+      const t=((now*1.35+i/4)%1);
+      c.fillText('‹',450-320*t,tubeDrop(t));
+    }
+    for(const [x,h,color] of [[450,0,'#c0faff'],[130,110,'#ffd44f']]) {
+      c.beginPath(); c.ellipse(x,h,23,40,.2,0,Math.PI*2);
+      c.fillStyle='#070c2d'; c.fill(); c.lineWidth=8; c.strokeStyle=color; c.stroke();
+    }
+    c.restore();
+  }
+}
+
 function secBoxingRound1(y) {
   // 1라운드 (도안 그대로 오프닝): 우→중앙 빙판길 · 좌/우 스프링 펀치 · 신발 부스터 · 복싱 장갑 · 하단 빙판 깔때기!
   walls.push(new Wall(R, y + 65, 370, y + 365, 22, 'iceTrack'));
@@ -2949,7 +3086,9 @@ const MAPS = [
            'kw:신답초교', 'pegs3', 'vortex'],
     finish: 'center', wind: 1, sdChars: true,
     bg: { top: '#b9e2ae', bottom: '#f6fbe9', deco: ['🌱','⭐','📚','✏️','🏫'], cloud: true } },
-  // ★ 학생 아이디어 맵 3종
+  { id: 'st_orbit', name: '(학생) 블랙홀 탐험', group: 'student',
+    secs: ['st_orbit'], finish: 'open', space: true, noHoles: true, noPads: true, noItems: true,
+    bg: { top: '#080e32', bottom: '#29134b', deco: ['✨','🪐','🌙'] } },
   { id: 'st_mutella', name: '(학생) 무텔라', group: 'student',
     secs: ['st_ghost1', 'st_ghost2', 'st_ghost1'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
@@ -3062,6 +3201,8 @@ const MAP_ICONS = {
              ['s', 'u', 'M15.5 27q-3.4 3 0 6t0 6M22 28q-3.4 3.25 0 6.5t0 6.5M28.5 27q-3.4 3 0 6t0 6'],
              ['f', 'b', icDot(40, 12, 2.6) + icDot(42.5, 5.5, 1.6)]],
   // 복싱맵: 권투 장갑
+  st_orbit: [['f','m',icDot(24,24,15)+icDot(24,24,7)],
+             ['s','u','M11 23C-14 47 47 28 44 15Q43 12 36 14'],['f','b',icDot(37,10,4)]],
   st_boxing: [['f', 'm', 'M16 19a12 12 0 0 1 24 0v9a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z'],
               ['f', 'u', 'M10.5 22a5.5 5.5 0 0 1 11 0v4a5.5 5.5 0 0 1-11 0z'],
               ['f', 'u', icBox(20, 36.5, 16, 7, 2.5)],
@@ -3192,6 +3333,7 @@ function runSection(key, y, schoolName) {
     case 'st_ocean3': return secOceanAbyss(y);
     case 'st_ocean4': return secOceanAnglerAlley(y);
     case 'st_ocean5': return secOceanElectricGarden(y);
+    case 'st_orbit': return secOrbit(y);
     case 'st_boxing1': return secBoxingRound1(y);
     case 'st_boxing2': return secBoxingIceSlide(y);
     case 'st_boxing3': return secBoxingPunchAlley(y);
@@ -3415,6 +3557,7 @@ function buildFinish(style, fy) {
 }
 
 function buildMap(mapDef, previewOnly) {
+  orbitCourses = [];
   walls = []; pegs = []; spinners = []; letters = []; enemies = []; particles = []; items = []; holes = []; pads = []; traps = [];
   fans = []; bananas = []; slimes = [];
   solidBlocks = []; ghostOrbs = []; waterZones = []; swimTubes = []; rubberDucks = [];
@@ -3522,7 +3665,7 @@ function buildMap(mapDef, previewOnly) {
     const reachableBusy = makeReachable(flow, busyMin);
 
     // 아이템 뿌리기 (분신술 🪄 / 커지기 🍄) — 벽·기둥에 안 겹치고, 구슬이 자주 지나가는 길에만
-    const itemCount = mapDef.lightItems
+    const itemCount = mapDef.noItems ? 0 : mapDef.lightItems
       ? Math.max(4, Math.floor((fy - 500) / 1100))
       : Math.max(8, Math.floor((fy - 500) / 320));
     const itemPool = mapDef.growMaxCap
@@ -4013,6 +4156,7 @@ function renderMinimap() {
       mx.beginPath(); mx.moveTo(wz.x1, wz.y1 - 18); mx.lineTo(wz.x2, wz.y2 - 18); mx.stroke();
     }
   }
+  drawOrbit(mx, 0, true);
   mx.lineCap = 'round';
   for (const w of walls) {
     mx.strokeStyle = w.style === 'milkBlue' ? '#2563eb'
@@ -4383,6 +4527,7 @@ function collideRect(r, b) {
 }
 
 function collideRunners(a, b) {
+  if (a.orbitRide || b.orbitRide || a.orbitWait || b.orbitWait) return;
   let nx = b.x - a.x, ny = b.y - a.y;
   let dist = Math.hypot(nx, ny);
   const minDist = a.r + b.r;
@@ -4685,6 +4830,7 @@ function stepPhysics(dt) {
   for (let step = 0; step < SUBSTEPS; step++) {
     for (const r of runners) {
       if (r.finished || r.swallowed) continue;
+      if (orbitCourses.length && stepOrbit(r, sub)) continue;
       // 얼음 경직: 그 자리에 꽁꽁 얼어붙는다
       if (r.stunT > 0) { r.stunT -= sub; r.vx = 0; r.vy = 0; continue; }
       // 아귀 입 또는 UFO 트랙터 빔에 잡혀 있는 동안은 해당 장치가 이동시킨다
@@ -4998,6 +5144,10 @@ function stepPhysics(dt) {
       for (const w of walls) {
         if (ghosting && !w.isBoundary) continue;
         const hitW = collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
+        if (hitW && w.style === 'orbitBoost') {
+          r.vx += Math.sign(w.x2-w.x1)*42;
+          r.vy += 18;
+        }
         // 복싱맵 빙판길: 닿으면 미끄덩~ 아주 빠르게 내리막으로 가속!
         if (hitW && w.style === 'iceTrack') {
           let sx = w.x2 - w.x1, sy = w.y2 - w.y1;
@@ -5406,6 +5556,7 @@ function stepPhysics(dt) {
       if (finishedCount === runners.length) onAllFinished();
       continue;
     }
+    if (r.orbitWait || r.orbitRide) continue;
     if (gateOpen && Math.hypot(r.vx, r.vy) < 14) {
       r.stuckTime += dt;
       if (r.stuckTime > 0.9) {
@@ -6054,6 +6205,7 @@ function drawMap() {
     else if (w.style === 'milkBlue')   { outer = '#1d4ed8'; inner = '#60a5fa'; stripe = 'rgba(255,255,255,0.72)'; }
     else if (w.style === 'milkGreen')  { outer = '#14532d'; inner = '#22c55e'; stripe = 'rgba(187,247,208,0.48)'; }
     else if (w.style === 'spaceRail')  { outer = '#1e1b4b'; inner = '#6366f1'; stripe = 'rgba(56,189,248,0.88)'; }
+    else if (w.style === 'orbitBoost') { outer = '#500e52'; inner = '#ff65ae'; stripe = '#fff3b6'; }
     ctx.strokeStyle = outer;
     ctx.lineWidth = w.t + 6;
     ctx.beginPath(); ctx.moveTo(w.x1, w.y1); ctx.lineTo(w.x2, w.y2); ctx.stroke();
@@ -6087,6 +6239,7 @@ function drawMap() {
   for (const sp of springPunches) drawSpringPunch(sp, now);
   // 우주 대역전 맵: 반중력 챔버 · 웜홀 · 슬링샷 행성 · 순찰 UFO
   for (const gz of gravityZones) drawGravityZone(gz, now);
+  drawOrbit(ctx, now);
   for (const wh of spaceWormholes) drawSpaceWormhole(wh, now);
   for (const pl of spacePlanets) drawSpacePlanet(pl, now);
   for (const ufo of spaceUFOs) drawSpaceUFO(ufo, now);
@@ -8006,6 +8159,13 @@ function drawSpaceUFO(ufo, now) {
 
 // 전경 레이어: 구슬 위에 그려지는 튜브 앞쪽 테두리 · 깊은 풀 수면 오버레이 · 팝업 텍스트
 function drawMapForeground() {
+  for (const {tube} of orbitCourses) {
+    ctx.save();
+    ctx.translate(0,tube-24);
+    ctx.strokeStyle='#dbffff99'; ctx.lineWidth=6;
+    ctx.beginPath(); ctx.moveTo(450,0); ctx.quadraticCurveTo(290,-27,130,110); ctx.stroke();
+    ctx.restore();
+  }
   const now = performance.now() / 1000;
   for (const wz of waterZones) drawWaterZoneFront(wz, now);
   for (const tb of swimTubes) drawSwimTubeFront(tb, now);
@@ -8257,6 +8417,9 @@ function drawRunners() {
       ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
       ctx.textBaseline = 'middle';
       ctx.fillText('🥛', r.x, r.y - dr - 16);
+    } else if (r.orbitWait) {
+      ctx.fillStyle='#fff'; ctx.font='bold 24px sans-serif';
+      ctx.fillText(Math.ceil(r.orbitWait)+'초',r.x,r.y-dr-16);
     } else if (r.slowT > 0 || r.stunT > 0 || r.magT > 0) {
       ctx.font = `${Math.max(20, dr * 0.9)}px sans-serif`;
       ctx.textBaseline = 'middle';
@@ -8393,7 +8556,7 @@ setupScreen.addEventListener('click', e => {
 });
 // Enter: 입력 칸이나 다른 버튼에 포커스가 없을 때 출발. Ctrl+Enter: 어디서든 출발
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Enter' || e.repeat || setupScreen.style.display === 'none') return;
+  if (e.key !== 'Enter' || e.repeat || setupScreen.style.display === 'none' || $('orbitGuide').open) return;
   const el = document.activeElement;
   const free = !el || el === document.body || el === $('startBtn') || el.type === 'checkbox';
   if (!free && !e.ctrlKey && !e.metaKey) return;
@@ -8423,6 +8586,19 @@ function pickMap() {
 }
 
 function startRace(entries, forcedMap) {
+  const map = forcedMap || pickMap();
+  if (map.id === 'st_orbit' || map.chain?.some(d => d.id === 'st_orbit')) {
+    const guide = $('orbitGuide');
+    guide.oncancel = () => { if (gameScreen.style.display === 'block') goHome(); };
+    $('orbitBack').onclick = () => { guide.close(); if (gameScreen.style.display === 'block') goHome(); };
+    $('orbitLaunch').onclick = () => { guide.close(); launchRace(entries, map); };
+    guide.showModal();
+    return;
+  }
+  launchRace(entries, map);
+}
+
+function launchRace(entries, map) {
   setupScreen.style.display = 'none';
   gameScreen.style.display = 'block';
   $('winnerOverlay').style.display = 'none';
@@ -8430,7 +8606,7 @@ function startRace(entries, forcedMap) {
   rankList.innerHTML = '';
   resizeCanvas();
   $('viewBtn').textContent = VIEW_LABELS[viewMode];
-  buildMap(forcedMap || pickMap());
+  buildMap(map);
   spawnRunners(entries);
   raceToken++;
   simT = 0;
