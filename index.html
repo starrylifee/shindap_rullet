@@ -2783,11 +2783,6 @@ function secOrbit(y) {
 
 function tubeDrop(t) { return 164*t*t - 54*t; }
 function stepOrbit(r, dt) {
-  if (r.orbitWait) {
-    r.orbitWait = Math.max(0,r.orbitWait-dt);
-    r.vx = r.vy = 0;
-    return true;
-  }
   if (r.orbitRide) {
     const ride = r.orbitRide;
     const t = Math.min(1, ride.t += dt*1.35);
@@ -2872,6 +2867,593 @@ function drawOrbit(c,now,mini=false) {
     }
     c.restore();
   }
+}
+
+// ── (학생) 대한민국 여행: 학생 손그림 「한국 ①」「②」 두 장을 위에서 아래로 이은 코스 ──
+// 정지칸은 구슬마다 한 번만 멈춘다. 탈것(열차·엘리베이터·배·케이블카)은 올라탄 구슬을 정해진 길로 옮긴다.
+// 움직이는 장치는 경기 시간 simT로 자리를 정해서 그림과 충돌이 늘 같은 곳에 있다.
+let krParts = [];
+const KR_FONT = 'Pretendard, sans-serif';
+
+function krWall(x1, y1, x2, y2, t = 14) { walls.push(new Wall(x1, y1, x2, y2, t, 'krHidden')); }
+function krBelt(x1, y1, x2, y2, art, speed = 0, t = 18) {
+  const w = new Wall(x1, y1, x2, y2, t, 'krBelt');
+  w.kr = { art, speed };
+  walls.push(w);
+}
+function krStop(x, y, w, h, secs, name, art) { krParts.push({ k: 'stop', x, y, w, h, secs, name, art }); }
+function krRide(x, y, w, h, pts, dur, exit, art) { krParts.push({ k: 'ride', x, y, w, h, pts, dur, exit, art }); }
+function krArt(art, o) { krParts.push({ k: 'art', art, ...o }); }
+function krHanok(cx, top, w, h) {
+  const bx = w / 2 - 34;
+  krWall(cx, top, cx - w / 2, top + 78, 16);
+  krWall(cx, top, cx + w / 2, top + 78, 16);
+  krWall(cx - bx, top + 78, cx - bx, top + 78 + h);
+  krWall(cx + bx, top + 78, cx + bx, top + 78 + h);
+  krWall(cx - bx, top + 78 + h, cx + bx, top + 78 + h);
+  krArt('hanok', { cx, top, w, h });
+}
+
+// 한국 ① 위쪽: 한옥 · 롯데월드타워 · 비행기 · 무빙워크 · 아파트 · 실험도구 · DDP
+function secKoreaSeoul(y) {
+  krHanok(450, y + 60, 300, 120);
+  for (const [x, ph] of [[230, 0], [670, Math.PI]]) {
+    krParts.push({ k: 'move', art: 'tower', seg: t => {
+      const d = 70 * Math.sin(t * 1.9 + ph);
+      return { x1: x, y1: y + 330 + d, x2: x, y2: y + 620 + d, t: 40, vx: 0, vy: 133 * Math.cos(t * 1.9 + ph) };
+    } });
+  }
+  krParts.push({ k: 'move', art: 'plane', seg: t => {
+    const x = 1020 - (t * 260) % 1240;
+    return { x1: x - 75, y1: y + 735, x2: x + 70, y2: y + 735, t: 34, vx: -260, vy: 0, e: 0.6 };
+  } });
+  krBelt(L, y + 845, 380, y + 875, 'arrows', 220);
+  krBelt(R, y + 845, 520, y + 875, 'arrows', 220);
+  spinners.push(new Spinner(450, y + 975, 100, 2.6, 1, 14));
+  pads.push(new Pad(240, y + 1000, 120));
+  krWall(L, y + 1050, 150, y + 1078);
+  krWall(150, y + 1078, 150, y + 1250);
+  krArt('apart', { x: L, y: y + 1062, w: 105, h: 188 });
+  krParts.push({ k: 'move', art: 'bar', post: [392, 508], top: y + 1050, seg: t => {
+    const d = 28 * Math.sin(t * 2.2), v = 61.6 * Math.cos(t * 2.2);
+    return { x1: 392, y1: y + 1112 + d, x2: 508, y2: y + 1128 + d, t: 12, vx: 0, vy: v };
+  } });
+  // 실험도구: 3초마다 한 번 크게 흔들린다
+  const px = 640, py = y + 950, len = 150;
+  krParts.push({ k: 'move', art: 'flask', px, py, seg: t => {
+    const ph = (t % 3) / 0.9;
+    const a = ph < 1 ? -Math.sin(ph * Math.PI) : 0;
+    const w = ph < 1 ? -Math.PI / 0.9 * Math.cos(ph * Math.PI) : 0;
+    return { x1: px, y1: py, x2: px + Math.sin(a) * len, y2: py + Math.cos(a) * len, t: 30,
+             vx: w * len * Math.cos(a), vy: -w * len * Math.sin(a) };
+  } });
+  krHanok(785, y + 1060, 140, 70);
+  for (const [x, h, r] of [[375, 1290, 62], [450, 1272, 74], [525, 1290, 62]]) {
+    krParts.push({ k: 'bump', x, y: y + h, r, e: 1.12 });
+  }
+  krArt('ddp', { x: 450, y: y + 1290, rx: 150, ry: 80 });
+  krStop(225, y + 1270, 110, 70, 3, '정지', 'stop');
+  krStop(720, y + 1270, 110, 70, 3, '정지', 'stop');
+  walls.push(new Wall(L, y + 1390, 372, y + 1500));
+  walls.push(new Wall(R, y + 1390, 528, y + 1500));
+  walls.push(new Wall(372, y + 1500, 372, y + 1600));   // 곧은 목: 구슬이 찻길 위로 날아가지 않고 떨어진다
+  walls.push(new Wall(528, y + 1500, 528, y + 1600));
+  return y + 1570;
+}
+
+// 한국 ① 아래쪽: 왼쪽으로 달리는 찻길 → 세 갈래 (누리호 구경 · 누리호 발사 · 고속열차) → 롤러코스터
+function secKoreaRoad(y) {
+  // 길바닥은 오른쪽으로 흐르고 자동차는 왼쪽으로 달린다. 차에 밀린 구슬만 왼쪽 길(누리호 구경)로 빠진다
+  krBelt(140, y + 160, 320, y + 160, 'road', 130, 22);
+  krBelt(410, y + 160, 700, y + 160, 'road', 130, 22);
+  krBelt(R, y + 160, 790, y + 160, 'road', 130, 22);
+  for (let i = 0; i < 4; i++) {
+    // 자동차에 닿은 구슬은 톡 튀어 올라 차를 넘어간다
+    krParts.push({ k: 'move', art: 'car', kind: i, hop: true, seg: t => {
+      const x = ((i * 310 - t * 120) % 1240 + 1240) % 1240 - 170;
+      return { x1: x - 52, y1: y + 128, x2: x + 52, y2: y + 128, t: 38, vx: -120, vy: 0 };
+    } });
+  }
+  walls.push(new Wall(300, y + 250, 300, y + 770));
+  walls.push(new Wall(560, y + 250, 560, y + 770));
+  krStop(172, y + 420, 250, 60, 5, '누리호 구경', 'nuri');
+  // 누리호: 5초마다 솟아올랐다가 내려온다
+  krParts.push({ k: 'move', art: 'rocket', seg: t => {
+    const p = t % 5, H = 260;
+    let d = 0, v = 0;
+    if (p < 1) { d = H * (1 - Math.cos(p * Math.PI)) / 2; v = H * Math.PI / 2 * Math.sin(p * Math.PI); }
+    else if (p < 1.4) d = H;
+    else if (p < 2.8) {
+      const q = (p - 1.4) / 1.4;
+      d = H * (1 + Math.cos(q * Math.PI)) / 2; v = -H * Math.PI / 2.8 * Math.sin(q * Math.PI);
+    }
+    return { x1: 430, y1: y + 520 - d, x2: 430, y2: y + 760 - d, t: 56, vx: 0, vy: -v, rising: v > 0 };
+  } });
+  krRide(707, y + 330, 280, 60, [[705, y + 380], [620, y + 760], [560, y + 990]], 0.85, 820, 'train');
+  krParts.push({ k: 'bump', x: 430, y: y + 1110, r: 150, e: 1.0 });
+  krArt('coaster', { cx: 430, cy: y + 1110, r: 150 });
+  pegs.push(new Peg(735, y + 1130, 22, true));
+  pegs.push(new Peg(660, y + 1290, 20, true));
+  pegs.push(new Peg(150, y + 1180, 20, true));
+  walls.push(new Wall(L, y + 1370, 372, y + 1480));
+  walls.push(new Wall(R, y + 1370, 528, y + 1480));
+  walls.push(new Wall(372, y + 1480, 372, y + 1560));
+  walls.push(new Wall(528, y + 1480, 528, y + 1560));
+  return y + 1550;
+}
+
+// 한국 ② 위쪽: 회전 바퀴 → 에스컬레이터 · 엘리베이터 / 국밥집 · 요금소 · 고속도로 → 바다와 배
+function secKoreaHighway(y) {
+  spinners.push(new Spinner(450, y + 140, 95, 2.0, 2, 14));
+  pegs.push(new Peg(450, y + 254, 12, true));
+  walls.push(new Wall(450, y + 260, 330, y + 330));
+  walls.push(new Wall(450, y + 260, 570, y + 330));
+  krBelt(345, y + 350, 122, y + 585, 'escalator', 420);
+  walls.push(new Wall(150, y + 650, 150, y + 905));
+  walls.push(new Wall(L, y + 905, 150, y + 905));
+  krRide(97, y + 860, 100, 70, [[97, y + 640], [195, y + 640]], 1.6, 380, 'elevator');
+  walls.push(new Wall(165, y + 680, 420, y + 780));
+  walls.push(new Wall(560, y + 380, 700, y + 450));
+  krStop(820, y + 530, 70, 80, 3, '국밥 못 참지!', 'gukbap');
+  krStop(708, y + 640, 290, 40, 1, '요금소', 'toll');
+  krBelt(R, y + 730, 470, y + 930, 'highway', 950, 22);
+  walls.push(new Wall(L, y + 1060, 250, y + 1290));
+  walls.push(new Wall(250, y + 1290, 560, y + 1340));
+  walls.push(new Wall(680, y + 1340, R, y + 1120));
+  krParts.push({ k: 'sea', x: L, y: y + 1170, w: R - L, h: 190 });
+  krParts.push({ k: 'ride', art: 'boat', pts: [[620, y + 1330]], dur: 0.75, exit: 600,
+    box: t => [400 + 190 * Math.sin(t * 0.9), y + 1160, 130, 46] });
+  return y + 1420;
+}
+
+// 한국 ② 아래쪽: 빙판길 → 케이블카 · 삼각형 길 → 가게 두 곳 → 도는 바퀴 네 개 → 끝
+function secKoreaFinale(y) {
+  krBelt(790, y + 90, 330, y + 290, 'ice', 0);
+  krRide(255, y + 390, 130, 60, [[250, y + 400], [720, y + 760]], 0.8, 700, 'cable');
+  krBelt(55, y + 720, 330, y + 600, 'arrows', 300, 20);
+  krStop(745, y + 850, 130, 70, 3, '내 카드 어디 있지?', 'card');
+  krStop(450, y + 930, 110, 70, 3, '아이쿠…', 'cafe');
+  for (const x of [270, 450, 630]) pegs.push(new Peg(x, y + 1040, 16, true));
+  [180, 360, 540, 720].forEach((x, i) => spinners.push(new Spinner(x, y + 1130, 55, i % 2 ? -2.4 : 2.4, 2, 12)));
+  // 돌아감: 끝 앞에서 한 번 크게 돌아 내려간다
+  walls.push(new Wall(L, y + 1290, 590, y + 1420));
+  walls.push(new Wall(R, y + 1470, 310, y + 1600));
+  krArt('flag', { x: 450, y: y + 1840, w: 270, h: 180 });
+  return y + 1620;
+}
+
+function krAlong(pts, t) {
+  const seg = [];
+  let total = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) || 1;
+    seg.push(l); total += l;
+  }
+  let d = t * total;
+  for (let i = 0; i < seg.length; i++) {
+    if (d <= seg[i] || i === seg.length - 1) {
+      const f = Math.min(1, d / seg[i]), [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+      return [x1 + (x2 - x1) * f, y1 + (y2 - y1) * f, (x2 - x1) / seg[i], (y2 - y1) / seg[i]];
+    }
+    d -= seg[i];
+  }
+}
+const krBox = p => p.box ? p.box(simT) : [p.x, p.y, p.w, p.h];
+const krInside = (r, [x, y, w, h]) => Math.abs(r.x - x) < w / 2 && Math.abs(r.y - y) < h / 2;
+
+function stepKorea(r, sub) {
+  if (r.krRide) {
+    const rd = r.krRide;
+    rd.t = Math.min(1, rd.t + sub / rd.p.dur);
+    const [x, y, dx, dy] = krAlong(rd.pts, rd.t);
+    r.x = x; r.y = y; r.vx = r.vy = 0;
+    if (rd.t === 1) { r.krRide = null; r.vx = dx * rd.p.exit; r.vy = dy * rd.p.exit; }
+    return true;
+  }
+  if (r.krIceT > 0) { r.krIceT -= sub; r.vx *= 1 - 1.3 * sub; r.vy *= 1 - 1.3 * sub; }
+  const solid = !(r.ghostT > 0);
+  for (const p of krParts) {
+    if (p.k === 'move') {
+      if (!solid) continue;
+      const s = p.seg(simT);
+      if (!collideSegment(r, s.x1, s.y1, s.x2, s.y2, s.t, s.vx, s.vy, s.e || 0)) continue;
+      if (s.e) beepBounce(260);
+      if (p.hop && r.y < s.y1 + 10) r.vy = Math.min(r.vy, -640);
+    } else if (p.k === 'bump') {
+      if (solid) collideCircle(r, p.x, p.y, p.r, p.e);
+    } else if (p.k === 'sea') {
+      if (r.x > p.x && r.x < p.x + p.w && r.y > p.y && r.y < p.y + p.h) {
+        r.vy -= GRAVITY * 0.5 * sub;
+        r.vx *= 1 - 1.2 * sub; r.vy *= 1 - 1.2 * sub;
+      }
+    } else if (p.k === 'stop' || p.k === 'ride') {
+      if (r.krSeen?.has(p) || !krInside(r, krBox(p))) continue;
+      (r.krSeen ||= new Set()).add(p);
+      burstParticles(r.x, r.y, '#ffffff', 8);
+      r.vx = r.vy = 0;
+      if (p.k === 'stop') r.orbitWait = p.secs;
+      else r.krRide = { p, t: 0, pts: [[r.x, r.y], ...p.pts] };
+      return true;
+    }
+  }
+  return false;
+}
+
+// 길바닥 위에 있는 구슬을 길 방향으로 끌고 간다 (무빙워크·에스컬레이터·고속도로·찻길)
+function krBeltHit(r, w, sub) {
+  const k = w.kr;
+  if (k.art === 'ice') {
+    if (!(r.krIceT > 0) && Math.random() < 0.3) spawnFloatText(r.x, r.y - 26, '빙판길 조심!', '#0369a1');
+    r.krIceT = 0.4;
+    return;
+  }
+  const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), ux = (w.x2 - w.x1) / len, uy = (w.y2 - w.y1) / len;
+  const dv = (k.speed - (r.vx * ux + r.vy * uy)) * Math.min(1, 9 * sub);
+  r.vx += ux * dv; r.vy += uy * dv;
+}
+
+// 프로브(아이템 자리 찾기)용: 둥근 장애물에 부딪히고, 탈것은 내리는 곳으로 바로 옮긴다
+function krProbe(r) {
+  for (const p of krParts) {
+    if (p.k === 'bump') collideCircle(r, p.x, p.y, p.r, false);
+    else if (p.k === 'ride' && krInside(r, krBox(p))) {
+      const [x, y] = p.pts[p.pts.length - 1];
+      r.x = x; r.y = y; r.vy = 300;
+    }
+  }
+}
+
+// ---------- 그리기 ----------
+function krText(c, text, x, y, size, color, weight = 800) {
+  c.font = `${weight} ${size}px ${KR_FONT}`;
+  c.fillStyle = color;
+  c.fillText(text, x, y);
+}
+function krRound(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+
+const KR_ART = {
+  hanok(c, { cx, top, w, h }) {
+    const bx = w / 2 - 34, by = top + 78;
+    c.fillStyle = '#f2e4c6'; c.fillRect(cx - bx, by, bx * 2, h);
+    c.fillStyle = '#8a5a3b';
+    for (const x of [cx - bx, cx - bx / 3, cx + bx / 3, cx + bx - 10]) c.fillRect(x, by, 10, h);
+    c.fillRect(cx - bx, by + h - 10, bx * 2, 10);
+    c.strokeStyle = '#a77b52'; c.lineWidth = 2;
+    for (const x of [cx - bx * 0.62, cx + bx * 0.05]) {
+      const ww = bx * 0.5, wh = h * 0.42, wy = by + h * 0.25;
+      c.fillStyle = '#fff8e8'; c.fillRect(x, wy, ww, wh); c.strokeRect(x, wy, ww, wh);
+      c.beginPath();
+      for (let i = 1; i < 3; i++) { c.moveTo(x + ww * i / 3, wy); c.lineTo(x + ww * i / 3, wy + wh); }
+      c.moveTo(x, wy + wh / 2); c.lineTo(x + ww, wy + wh / 2); c.stroke();
+    }
+    // 처마 끝이 살짝 들린 기와지붕
+    c.beginPath();
+    c.moveTo(cx - w / 2 - 8, top + 66);
+    c.quadraticCurveTo(cx - w * 0.3, top + 70, cx - 22, top - 6);
+    c.lineTo(cx + 22, top - 6);
+    c.quadraticCurveTo(cx + w * 0.3, top + 70, cx + w / 2 + 8, top + 66);
+    c.lineTo(cx + w / 2 - 6, top + 88); c.lineTo(cx - w / 2 + 6, top + 88); c.closePath();
+    c.fillStyle = '#3b4150'; c.fill();
+    c.strokeStyle = '#5f6778'; c.lineWidth = 3;
+    c.beginPath();
+    for (let i = -4; i <= 4; i++) { const x = cx + i * w / 10; c.moveTo(x, top + 14 + Math.abs(i) * 4); c.lineTo(x * 1.0 + i * 3, top + 84); }
+    c.stroke();
+    c.strokeStyle = '#e9e4da'; c.lineWidth = 6;
+    c.beginPath(); c.moveTo(cx - 30, top - 6); c.lineTo(cx + 30, top - 6); c.stroke();
+  },
+  apart(c, { x, y, w, h }) {
+    c.fillStyle = '#d9dee6'; c.fillRect(x, y - 12, w, h + 12);
+    c.fillStyle = '#9aa6b5'; c.fillRect(x, y - 16, w, 8);
+    c.fillStyle = '#7dd3fc';
+    for (let r = 0; r < 6; r++) for (let k = 0; k < 3; k++) c.fillRect(x + 12 + k * 31, y + 8 + r * 29, 20, 16);
+    krText(c, '아파트', x + w / 2, y + h - 10, 16, '#475569');
+  },
+  ddp(c, { x, y, rx, ry }) {
+    const g = c.createLinearGradient(0, y - ry, 0, y + ry);
+    g.addColorStop(0, '#f1f4f8'); g.addColorStop(1, '#a8b3c1');
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    c.fillStyle = g; c.fill();
+    c.save(); c.clip();
+    c.strokeStyle = '#8d99a8'; c.lineWidth = 2;
+    for (let i = -6; i <= 6; i++) {
+      c.beginPath(); c.moveTo(x + i * 26, y - ry); c.quadraticCurveTo(x + i * 34, y, x + i * 24, y + ry); c.stroke();
+    }
+    for (const k of [-0.4, 0.15, 0.6]) { c.beginPath(); c.ellipse(x, y + ry * k, rx, ry * 0.3, 0, 0, Math.PI * 2); c.stroke(); }
+    c.restore();
+    c.strokeStyle = '#64748b'; c.lineWidth = 4;
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.stroke();
+    krText(c, 'DDP', x, y + 6, 34, '#334155', 900);
+  },
+  coaster(c, { cx, cy, r }) {
+    c.strokeStyle = '#94a3b8'; c.lineWidth = 6;
+    c.beginPath();
+    for (const a of [-0.9, -0.5, -0.1, 0.3, 0.7, 1.1]) {
+      const x = cx + r * Math.sin(a * 1.2), top = cy - r * Math.cos(a * 1.2);
+      c.moveTo(x, top); c.lineTo(x, cy + r + 60);
+    }
+    c.stroke();
+    c.strokeStyle = '#e11d48'; c.lineWidth = 14;
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke();
+    c.strokeStyle = '#fecdd3'; c.lineWidth = 3; c.setLineDash([10, 12]);
+    c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2); c.stroke(); c.setLineDash([]);
+    krText(c, '롤러코스터', cx, cy, 26, '#9f1239');
+  },
+  sea(c, p, t) {
+    const g = c.createLinearGradient(0, p.y, 0, p.y + p.h);
+    g.addColorStop(0, '#60a5facc'); g.addColorStop(1, '#1d4ed8cc');
+    c.fillStyle = g;
+    c.beginPath(); c.moveTo(p.x, p.y);
+    for (let x = p.x; x <= p.x + p.w; x += 30) c.lineTo(x, p.y + Math.sin(x * 0.04 + t * 2) * 5);
+    c.lineTo(p.x + p.w, p.y + p.h); c.lineTo(p.x, p.y + p.h); c.closePath(); c.fill();
+    c.strokeStyle = '#334155'; c.lineWidth = 3;
+    for (const [bx, by] of [[230, -90], [330, -120], [600, -100]]) {
+      const yy = p.y + by + Math.sin(t * 2 + bx) * 6;
+      c.beginPath(); c.moveTo(bx - 14, yy - 6); c.quadraticCurveTo(bx - 6, yy - 10, bx, yy);
+      c.quadraticCurveTo(bx + 6, yy - 10, bx + 14, yy - 6); c.stroke();
+    }
+    krText(c, '바다', p.x + 60, p.y + 40, 24, '#ffffffcc');
+  },
+  flag(c, { x, y, w, h }) {
+    c.save(); c.globalAlpha = 0.9;
+    c.fillStyle = '#ffffff'; c.strokeStyle = '#cbd5e1'; c.lineWidth = 3;
+    c.fillRect(x - w / 2, y - h / 2, w, h); c.strokeRect(x - w / 2, y - h / 2, w, h);
+    const r = h / 4;
+    c.save(); c.translate(x, y); c.rotate(0.588);
+    c.beginPath(); c.arc(0, 0, r, 0, Math.PI * 2); c.fillStyle = '#0047a0'; c.fill();
+    // 빨강은 왼쪽에서 아래로, 파랑은 오른쪽에서 위로 감긴다 (국기 도안과 같은 방향)
+    c.beginPath(); c.arc(0, 0, r, Math.PI, 0); c.arc(r / 2, 0, r / 2, 0, Math.PI, true);
+    c.arc(-r / 2, 0, r / 2, 0, Math.PI, false); c.fillStyle = '#cd2e3a'; c.fill();
+    c.restore();
+    // 건곤감리: 네 귀퉁이 괘
+    const bars = [[1, 1, 1], [0, 0, 0], [0, 1, 0], [1, 0, 1]];
+    [[-1, -1], [1, 1], [1, -1], [-1, 1]].forEach(([sx, sy], i) => {
+      c.save(); c.translate(x + sx * w * 0.33, y + sy * h * 0.3);
+      c.rotate(Math.atan2(sy * 2, sx * 3) + Math.PI / 2);
+      c.fillStyle = '#111827';
+      bars[i].forEach((whole, k) => {
+        const yy = (k - 1) * 9;
+        if (whole) c.fillRect(-16, yy - 3, 32, 6);
+        else { c.fillRect(-16, yy - 3, 14, 6); c.fillRect(2, yy - 3, 14, 6); }
+      });
+      c.restore();
+    });
+    c.restore();
+  },
+};
+
+const KR_MOVE = {
+  tower(c, s) {
+    const x = s.x1, top = s.y1 - 30, bot = s.y2 + 20;
+    const g = c.createLinearGradient(x - 26, 0, x + 26, 0);
+    g.addColorStop(0, '#9fbad0'); g.addColorStop(0.5, '#e6f0f7'); g.addColorStop(1, '#7f9db6');
+    c.beginPath(); c.moveTo(x - 12, top); c.lineTo(x - 28, bot); c.lineTo(x + 28, bot); c.lineTo(x + 12, top); c.closePath();
+    c.fillStyle = g; c.fill();
+    c.strokeStyle = '#5f7f99'; c.lineWidth = 3; c.stroke();
+    c.beginPath(); c.moveTo(x, top - 22); c.lineTo(x, top); c.stroke();
+    krText(c, '롯데', x, bot - 40, 15, '#334155');
+    krText(c, '타워', x, bot - 22, 15, '#334155');
+  },
+  plane(c, s) {
+    const x = (s.x1 + s.x2) / 2, y = s.y1;
+    c.fillStyle = '#cbd5e1';
+    c.beginPath(); c.moveTo(x - 5, y); c.lineTo(x + 30, y - 60); c.lineTo(x + 46, y - 60); c.lineTo(x + 30, y); c.fill();
+    c.beginPath(); c.moveTo(x - 5, y + 4); c.lineTo(x + 34, y + 52); c.lineTo(x + 50, y + 52); c.lineTo(x + 30, y + 4); c.fill();
+    c.beginPath(); c.moveTo(x + 58, y); c.lineTo(x + 72, y - 40); c.lineTo(x + 86, y - 40); c.lineTo(x + 80, y); c.fill();
+    krRound(c, x - 84, y - 17, 168, 34, 17); c.fillStyle = '#ffffff'; c.fill();
+    c.strokeStyle = '#64748b'; c.lineWidth = 2.5; c.stroke();
+    c.fillStyle = '#2563eb'; c.fillRect(x - 60, y + 4, 140, 5);
+    c.fillStyle = '#93c5fd';
+    for (let i = 0; i < 6; i++) c.fillRect(x - 50 + i * 20, y - 8, 9, 8);
+  },
+  car(c, s, t, p) {
+    const x = (s.x1 + s.x2) / 2, y = s.y1;
+    const col = ['#64748b', '#ef4444', '#f59e0b', '#3b82f6'][p.kind];
+    c.fillStyle = col;
+    if (p.kind === 0) {
+      krRound(c, x - 56, y - 26, 34, 40, 6); c.fill();
+      c.fillStyle = '#e2e8f0'; krRound(c, x - 18, y - 34, 74, 48, 4); c.fill();
+      c.fillStyle = '#bfdbfe'; c.fillRect(x - 50, y - 18, 20, 12);
+    } else {
+      krRound(c, x - 56, y - 6, 112, 22, 8); c.fill();
+      krRound(c, x - 34, y - 26, 66, 26, 10); c.fill();
+      c.fillStyle = '#dbeafe'; c.fillRect(x - 28, y - 20, 24, 14); c.fillRect(x + 2, y - 20, 24, 14);
+    }
+    c.fillStyle = '#1f2937';
+    for (const wx of [x - 34, x + 34]) { c.beginPath(); c.arc(wx, y + 17, 10, 0, Math.PI * 2); c.fill(); }
+  },
+  rocket(c, s, t) {
+    const x = s.x1, top = s.y1 - 26, bot = s.y2 + 28;
+    if (s.rising) {
+      c.fillStyle = '#fb923c';
+      c.beginPath(); c.moveTo(x - 18, bot); c.lineTo(x, bot + 70 + Math.sin(t * 40) * 12); c.lineTo(x + 18, bot); c.fill();
+      c.fillStyle = '#fde047';
+      c.beginPath(); c.moveTo(x - 9, bot); c.lineTo(x, bot + 38); c.lineTo(x + 9, bot); c.fill();
+    }
+    c.fillStyle = '#f8fafc'; c.strokeStyle = '#475569'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(x - 26, bot); c.lineTo(x - 26, top + 40); c.quadraticCurveTo(x, top - 40, x + 26, top + 40);
+    c.lineTo(x + 26, bot); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#334155';
+    c.beginPath(); c.moveTo(x - 26, bot - 40); c.lineTo(x - 40, bot + 4); c.lineTo(x - 26, bot); c.fill();
+    c.beginPath(); c.moveTo(x + 26, bot - 40); c.lineTo(x + 40, bot + 4); c.lineTo(x + 26, bot); c.fill();
+    c.save(); c.translate(x, (top + bot) / 2 + 10); c.rotate(-Math.PI / 2);
+    krText(c, '누리호', 0, 0, 22, '#1e3a8a', 900);
+    c.restore();
+  },
+  bar(c, s, t, p) {
+    c.strokeStyle = '#475569'; c.lineWidth = 8;
+    c.beginPath();
+    for (const x of p.post) { c.moveTo(x, p.top); c.lineTo(x, s.y2 + 40); }
+    c.stroke();
+    c.strokeStyle = '#facc15'; c.lineWidth = s.t + 4;
+    c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke();
+    c.strokeStyle = '#1f2937'; c.lineWidth = s.t - 2; c.setLineDash([14, 14]);
+    c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke(); c.setLineDash([]);
+  },
+  flask(c, s, t, p) {
+    c.strokeStyle = '#64748b'; c.lineWidth = 5;
+    c.beginPath(); c.moveTo(s.x1, s.y1); c.lineTo(s.x2, s.y2); c.stroke();
+    c.fillStyle = '#334155'; c.beginPath(); c.arc(p.px, p.py, 8, 0, Math.PI * 2); c.fill();
+    c.save(); c.translate(s.x2, s.y2); c.rotate(-Math.atan2(s.x2 - s.x1, s.y2 - s.y1));
+    c.beginPath(); c.moveTo(-9, -6); c.lineTo(-9, 8); c.lineTo(-30, 44); c.lineTo(30, 44); c.lineTo(9, 8); c.lineTo(9, -6); c.closePath();
+    c.fillStyle = '#e0f2fecc'; c.fill();
+    c.strokeStyle = '#0f766e'; c.lineWidth = 3; c.stroke();
+    c.beginPath(); c.moveTo(-19, 26); c.lineTo(-30, 44); c.lineTo(30, 44); c.lineTo(19, 26); c.closePath();
+    c.fillStyle = '#34d399'; c.fill();
+    c.restore();
+    krText(c, '실험도구', p.px + 50, p.py - 14, 16, '#0f766e');
+  },
+};
+
+const KR_STOP_COLOR = { stop: '#ef4444', nuri: '#2563eb', gukbap: '#b45309', toll: '#f97316', card: '#7c3aed', cafe: '#92400e' };
+function krDrawStop(c, p) {
+  const col = KR_STOP_COLOR[p.art];
+  const x = p.x - p.w / 2, y = p.y - p.h / 2;
+  krRound(c, x, y, p.w, p.h, 10);
+  c.fillStyle = col + '2e'; c.fill();
+  c.setLineDash([10, 7]); c.strokeStyle = col; c.lineWidth = 3; c.stroke(); c.setLineDash([]);
+  if (p.art === 'toll') {
+    c.fillStyle = '#334155'; c.fillRect(x + p.w - 46, y - 34, 40, 34);
+    c.fillStyle = '#fde68a'; c.fillRect(x + p.w - 40, y - 28, 28, 14);
+  }
+  // 이름표: 칸 위쪽에 붙인 간판
+  c.font = `800 18px ${KR_FONT}`;
+  const tw = c.measureText(p.name).width + 20;
+  const ty = p.art === 'toll' ? y - 20 : y - 18;
+  krRound(c, p.x - tw / 2, ty - 15, tw, 30, 8);
+  c.fillStyle = col; c.fill();
+  krText(c, p.name, p.x, ty + 1, 18, '#ffffff');
+  krText(c, p.secs + '초 정지', p.x, p.y + 4, 18, col);
+}
+
+function krVehicle(c, art, x, y, dx = 1, dy = 0) {
+  c.save(); c.translate(x, y);
+  if (art === 'train') {
+    c.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+    krRound(c, -24, -50, 48, 92, 18); c.fillStyle = '#f8fafc'; c.fill();
+    c.strokeStyle = '#1d4ed8'; c.lineWidth = 3; c.stroke();
+    c.fillStyle = '#1d4ed8'; c.fillRect(-24, -8, 48, 8);
+    c.fillStyle = '#0f172a'; krRound(c, -16, 22, 32, 14, 6); c.fill();
+  } else if (art === 'cable') {
+    c.strokeStyle = '#334155'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(0, -40); c.lineTo(0, -24); c.stroke();
+    krRound(c, -28, -24, 56, 50, 9); c.fillStyle = '#dc2626'; c.fill();
+    c.fillStyle = '#fee2e2cc'; c.fillRect(-21, -16, 42, 20);
+  } else if (art === 'elevator') {
+    krRound(c, -32, -34, 64, 70, 6); c.fillStyle = '#cbd5e1'; c.fill();
+    c.strokeStyle = '#475569'; c.lineWidth = 3; c.stroke();
+    c.beginPath(); c.moveTo(0, -34); c.lineTo(0, 36); c.stroke();
+  } else if (art === 'boat') {
+    c.beginPath(); c.moveTo(-64, 2); c.lineTo(64, 2); c.lineTo(44, 24); c.lineTo(-44, 24); c.closePath();
+    c.fillStyle = '#facc15'; c.fill();
+    c.fillStyle = '#1d4ed8'; c.fillRect(-50, 2, 100, 6);
+    c.strokeStyle = '#92400e'; c.lineWidth = 3; c.stroke();
+  }
+  c.restore();
+}
+function krDrawRide(c, p, t, mini) {
+  const riders = mini ? [] : runners.filter(r => r.krRide?.p === p);
+  if (p.art === 'train') {
+    const [a, b, d] = p.pts;
+    for (const [w, col] of [[34, '#94a3b8'], [22, '#475569']]) {
+      c.strokeStyle = col; c.lineWidth = w; c.setLineDash(w === 34 ? [6, 14] : []);
+      c.beginPath(); c.moveTo(a[0], a[1] - 60); c.lineTo(...a); c.lineTo(...b); c.lineTo(...d); c.stroke();
+    }
+    c.setLineDash([]);
+    krRound(c, p.x - p.w / 2, p.y - p.h / 2, p.w, p.h, 10);
+    c.fillStyle = '#1d4ed826'; c.fill();
+    krText(c, '고속열차 탑승 · 빠름', p.x, p.y, 20, '#1d4ed8');
+  } else if (p.art === 'cable') {
+    const [a, b] = p.pts;
+    c.strokeStyle = '#334155'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(a[0] - 120, a[1] - 92); c.lineTo(b[0] + 110, b[1] + 84); c.stroke();
+    krText(c, '케이블카 탑승 · 빠르게', p.x + 10, p.y - 58, 18, '#b91c1c');
+    if (!riders.length) krVehicle(c, 'cable', p.x, p.y);
+  } else if (p.art === 'elevator') {
+    c.fillStyle = '#e2e8f0aa'; c.fillRect(p.x - 46, p.pts[0][1] - 40, 92, p.y - p.pts[0][1] + 75);
+    c.strokeStyle = '#64748b'; c.lineWidth = 3; c.setLineDash([8, 8]);
+    c.beginPath(); c.moveTo(p.x, p.pts[0][1] - 40); c.lineTo(p.x, p.y + 30); c.stroke(); c.setLineDash([]);
+    c.save(); c.translate(p.x, p.y - 140); c.rotate(-Math.PI / 2);
+    krText(c, '엘리베이터 ↑', 0, 0, 18, '#334155'); c.restore();
+    if (!riders.length) krVehicle(c, 'elevator', p.x, p.y);
+  } else if (p.art === 'boat') {
+    const [bx, by] = krBox(p);
+    krVehicle(c, 'boat', bx, by + 8 + Math.sin(t * 3) * 3);
+    krText(c, '배 탑승 · 조금 빠르게', bx, by - 34, 17, '#1e3a8a');
+  }
+  for (const r of riders) {
+    const [x, y, dx, dy] = krAlong(r.krRide.pts, r.krRide.t);
+    if (p.art !== 'boat') krVehicle(c, p.art, x, y, dx, dy);
+    else krVehicle(c, 'boat', x, y + 18);
+  }
+}
+
+const KR_BELT = {
+  road: ['#4b5563', '#facc15', [22, 18]],
+  escalator: ['#9ca3af', '#f8fafc', [6, 14]],
+  highway: ['#374151', '#ffffff', [30, 22]],
+  arrows: ['#e0e7ff', '#6366f1', null],
+  ice: ['#bae6fd', '#ffffff', [40, 30]],
+};
+function krDrawBelt(c, w, t, mini) {
+  const [base, mark, dash] = KR_BELT[w.kr.art];
+  const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1), ux = (w.x2 - w.x1) / len, uy = (w.y2 - w.y1) / len;
+  c.strokeStyle = w.kr.art === 'escalator' ? '#111827' : '#1f2937aa';
+  c.lineWidth = w.t + 8;
+  c.beginPath(); c.moveTo(w.x1, w.y1); c.lineTo(w.x2, w.y2); c.stroke();
+  c.strokeStyle = base; c.lineWidth = w.t + 2; c.stroke();
+  if (mini) return;
+  if (dash) {
+    c.strokeStyle = mark; c.lineWidth = w.kr.art === 'escalator' ? w.t - 4 : 4;
+    c.setLineDash(dash); c.lineDashOffset = -t * (w.kr.speed || 20);
+    c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+  } else {
+    // 삼각형 길: 학생 그림처럼 ▷가 줄지어 흐른다
+    c.fillStyle = mark;
+    const step = 46, off = (t * w.kr.speed) % step;
+    for (let d = off; d < len - 10; d += step) {
+      c.save(); c.translate(w.x1 + ux * d, w.y1 + uy * d); c.rotate(Math.atan2(uy, ux));
+      c.beginPath(); c.moveTo(9, 0); c.lineTo(-7, -8); c.lineTo(-7, 8); c.closePath(); c.fill();
+      c.restore();
+    }
+  }
+  const label = { escalator: '에스컬레이터', highway: '고속도로 · 빠르게', ice: '빙판길 조심! · 느림' }[w.kr.art];
+  if (label) {
+    c.save(); c.translate((w.x1 + w.x2) / 2 - uy * 36, (w.y1 + w.y2) / 2 + ux * 36);
+    let a = Math.atan2(uy, ux); if (Math.abs(a) > Math.PI / 2) a += Math.PI;
+    c.rotate(a);
+    krText(c, label, 0, 0, 18, w.kr.art === 'highway' ? '#15803d' : w.kr.art === 'ice' ? '#0369a1' : '#374151');
+    c.restore();
+  }
+}
+
+// 뒤 레이어(바다·태극기·롤러코스터)와 앞 레이어(나머지)로 나눠 그린다
+function drawKoreaBack(c, mini = false) {
+  if (!krParts.length) return;
+  const t = mini ? 0 : simT;
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const p of krParts) {
+    if (p.k === 'sea') KR_ART.sea(c, p, t);
+    else if (p.art === 'flag' || p.art === 'coaster') KR_ART[p.art](c, p, t);
+  }
+  c.restore();
+}
+function drawKorea(c, mini = false) {
+  if (!krParts.length) return;
+  const t = mini ? 0 : simT;
+  c.save(); c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineCap = 'round'; c.lineJoin = 'round';
+  for (const w of walls) if (w.kr) krDrawBelt(c, w, t, mini);
+  for (const p of krParts) {
+    if (p.k === 'art' && p.art !== 'flag' && p.art !== 'coaster') KR_ART[p.art](c, p, t);
+    else if (p.k === 'stop') krDrawStop(c, p);
+    else if (p.k === 'ride') krDrawRide(c, p, t, mini);
+    else if (p.k === 'move') {
+      // 비행기·자동차가 코스 밖으로 나갔다 들어올 때 벽 바깥에 그려지지 않게 자른다
+      c.save(); c.beginPath(); c.rect(L, -1e5, R - L, 2e5); c.clip();
+      KR_MOVE[p.art](c, p.seg(t), t, p);
+      c.restore();
+    }
+  }
+  c.restore();
 }
 
 function secBoxingRound1(y) {
@@ -3131,6 +3713,10 @@ const MAPS = [
   { id: 'st_orbit', name: '(학생) 블랙홀 탐험', group: 'student',
     secs: ['st_orbit'], finish: 'open', space: true, noHoles: true, noPads: true, noItems: true,
     bg: { top: '#080e32', bottom: '#29134b', deco: ['✨','🪐','🌙'] } },
+  { id: 'st_korea', name: '(학생) 대한민국 여행', group: 'student',
+    secs: ['st_korea1', 'st_korea2', 'st_korea3', 'st_korea4'],
+    finish: 'open', noHoles: true, noPads: true, lightItems: true,
+    bg: { top: '#bfe3ff', bottom: '#fdf3e4', deco: ['☁️','🌸','🏔️','🕊️'], cloud: true } },
   { id: 'st_mutella', name: '(학생) 무텔라', group: 'student',
     secs: ['st_ghost1', 'st_ghost2', 'st_ghost1'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
@@ -3243,6 +3829,10 @@ const MAP_ICONS = {
              ['s', 'u', 'M15.5 27q-3.4 3 0 6t0 6M22 28q-3.4 3.25 0 6.5t0 6.5M28.5 27q-3.4 3 0 6t0 6'],
              ['f', 'b', icDot(40, 12, 2.6) + icDot(42.5, 5.5, 1.6)]],
   // 복싱맵: 권투 장갑
+  // 대한민국 여행: 태극 문양 (빨강·파랑이 빠지면 태극으로 안 보여서 색을 직접 적는다)
+  st_korea: [['f', '#0047a0', icDot(22, 25, 15)],
+             ['f', '#cd2e3a', 'M7 25a15 15 0 0 1 30 0a7.5 7.5 0 0 0-15 0a7.5 7.5 0 0 1-15 0z'],
+             ['f', 'b', icDot(40, 10, 4)]],
   st_orbit: [['f','m',icDot(24,24,15)+icDot(24,24,7)],
              ['s','u','M11 23C-14 47 47 28 44 15Q43 12 36 14'],['f','b',icDot(37,10,4)]],
   st_boxing: [['f', 'm', 'M16 19a12 12 0 0 1 24 0v9a6 6 0 0 1-6 6H22a6 6 0 0 1-6-6z'],
@@ -3376,6 +3966,10 @@ function runSection(key, y, schoolName) {
     case 'st_ocean4': return secOceanAnglerAlley(y);
     case 'st_ocean5': return secOceanElectricGarden(y);
     case 'st_orbit': return secOrbit(y);
+    case 'st_korea1': return secKoreaSeoul(y);
+    case 'st_korea2': return secKoreaRoad(y);
+    case 'st_korea3': return secKoreaHighway(y);
+    case 'st_korea4': return secKoreaFinale(y);
     case 'st_boxing1': return secBoxingRound1(y);
     case 'st_boxing2': return secBoxingIceSlide(y);
     case 'st_boxing3': return secBoxingPunchAlley(y);
@@ -3498,6 +4092,7 @@ function probeFlow(fy) {
       for (const af of anglerFish) collideCircle(r, af.x, af.y, af.r * 0.88, false);
       for (const sp of springPunches) collideCircle(r, sp.fistX(), sp.y, sp.fistR, false);
       for (const pl of spacePlanets) collideCircle(r, pl.x, pl.y, pl.r, false);
+      if (krParts.length) krProbe(r);
       for (const s of spinners) for (const seg of s.segments())
         collideSegment(r, seg.x1, seg.y1, seg.x2, seg.y2, s.t);
       // 글자 블록은 실제 경기에서 깨져서 뚫리므로 프로브는 통과시킨다
@@ -3599,7 +4194,7 @@ function buildFinish(style, fy) {
 }
 
 function buildMap(mapDef, previewOnly) {
-  orbitCourses = [];
+  orbitCourses = []; krParts = [];
   walls = []; pegs = []; spinners = []; letters = []; enemies = []; particles = []; items = []; holes = []; pads = []; traps = [];
   fans = []; bananas = []; slimes = [];
   solidBlocks = []; ghostOrbs = []; waterZones = []; swimTubes = []; rubberDucks = [];
@@ -4201,8 +4796,10 @@ function renderMinimap() {
     }
   }
   drawOrbit(mx, 0, true);
+  drawKoreaBack(mx, true);
   mx.lineCap = 'round';
   for (const w of walls) {
+    if (w.style === 'krHidden' || w.style === 'krBelt') continue;
     mx.strokeStyle = w.style === 'milkBlue' ? '#2563eb'
       : w.style === 'milkGreen' ? '#1e7e34'
       : w.style === 'milkWhite' ? '#94a3b8'
@@ -4219,6 +4816,7 @@ function renderMinimap() {
       mx.beginPath(); mx.moveTo(w.x1, w.y1 + 14); mx.lineTo(w.x2, w.y2 + 14); mx.stroke();
     }
   }
+  drawKorea(mx, true);
   // 미니맵 사각 기둥 · 유령 오브 · 튜브 · 오리 · 젖소 · 서울우유 블록 · 우유 아이콘
   for (const b of solidBlocks) {
     mx.fillStyle = '#6d28d9';
@@ -4571,7 +5169,7 @@ function collideRect(r, b) {
 }
 
 function collideRunners(a, b) {
-  if (a.orbitRide || b.orbitRide || a.orbitWait || b.orbitWait) return;
+  if (a.orbitRide || b.orbitRide || a.orbitWait || b.orbitWait || a.krRide || b.krRide) return;
   let nx = b.x - a.x, ny = b.y - a.y;
   let dist = Math.hypot(nx, ny);
   const minDist = a.r + b.r;
@@ -4874,7 +5472,9 @@ function stepPhysics(dt) {
   for (let step = 0; step < SUBSTEPS; step++) {
     for (const r of runners) {
       if (r.finished || r.swallowed) continue;
+      if (r.orbitWait) { r.orbitWait = Math.max(0, r.orbitWait - sub); r.vx = r.vy = 0; continue; }
       if (orbitCourses.length && stepOrbit(r, sub)) continue;
+      if (krParts.length && stepKorea(r, sub)) continue;
       // 얼음 경직: 그 자리에 꽁꽁 얼어붙는다
       if (r.stunT > 0) { r.stunT -= sub; r.vx = 0; r.vy = 0; continue; }
       // 아귀 입 또는 UFO 트랙터 빔에 잡혀 있는 동안은 해당 장치가 이동시킨다
@@ -5188,6 +5788,7 @@ function stepPhysics(dt) {
       for (const w of walls) {
         if (ghosting && !w.isBoundary) continue;
         const hitW = collideSegment(r, w.x1, w.y1, w.x2, w.y2, w.t);
+        if (hitW && w.kr) krBeltHit(r, w, sub);
         if (hitW && w.style === 'orbitBoost') {
           r.vx += Math.sign(w.x2-w.x1)*42;
           r.vy += 18;
@@ -5600,7 +6201,7 @@ function stepPhysics(dt) {
       if (finishedCount === runners.length) onAllFinished();
       continue;
     }
-    if (r.orbitWait || r.orbitRide) continue;
+    if (r.orbitWait || r.orbitRide || r.krRide) continue;
     if (gateOpen && Math.hypot(r.vx, r.vy) < 14) {
       r.stuckTime += dt;
       if (r.stuckTime > 0.9) {
@@ -6236,8 +6837,10 @@ function drawMap() {
   // 워터파크 튜브 뒷면 반원 (구슬이 튜브 안으로 들어가는 입체 연출!)
   for (const tb of swimTubes) drawSwimTubeBack(tb, now);
 
+  drawKoreaBack(ctx);
   ctx.lineCap = 'round';
   for (const w of walls) {
+    if (w.style === 'krHidden' || w.style === 'krBelt') continue;
     if (w.style === 'iceTrack') {
       drawIceTrackWall(w, now);
       continue;
@@ -6284,6 +6887,7 @@ function drawMap() {
   // 우주 대역전 맵: 반중력 챔버 · 웜홀 · 슬링샷 행성 · 순찰 UFO
   for (const gz of gravityZones) drawGravityZone(gz, now);
   drawOrbit(ctx, now);
+  drawKorea(ctx);
   for (const wh of spaceWormholes) drawSpaceWormhole(wh, now);
   for (const pl of spacePlanets) drawSpacePlanet(pl, now);
   for (const ufo of spaceUFOs) drawSpaceUFO(ufo, now);
@@ -8634,6 +9238,7 @@ const originalDialog = $('originalDialog');
 const paper = $('originalPaper');
 const originals = {
   st_orbit: ['originals/orbit.jpg', 'orbit-rules.png'],
+  st_korea: ['originals/korea.jpg', 'originals/korea-2.jpg', ['1쪽', '2쪽']],
   st_mutella: ['originals/mutella.jpg'],
   st_boxing: ['originals/boxing.jpg'],
   st_ocean: ['originals/ocean.jpg'],
@@ -8656,7 +9261,9 @@ function openOriginals(maps, duringRace) {
   if (duringRace && recActive && recorder?.state === 'recording') recorder.pause();
 }
 originalSelect.onchange = () => {
-  const [sketch, rules] = originals[originalSelect.value];
+  const [sketch, rules, [first, second] = ['코스', '설명']] = originals[originalSelect.value];
+  $('showSketch').textContent = first;
+  $('showRules').textContent = second;
   $('originalTitle').textContent = originalSelect.hidden ? originalSelect.selectedOptions[0].text + ' · 학생 원작' : '학생 원작';
   $('originalSketch').src = sketch;
   if (rules) $('originalRules').src = rules;
