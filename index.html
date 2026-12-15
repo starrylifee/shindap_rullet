@@ -4153,22 +4153,21 @@ function swCheeseChute(y, side = 1, h = 520) {
 // 스위스 ① 치즈 퐁듀 숲 & 치즈 급강하 파이프 + 치즈 조각 범퍼 + 움직임 시계 링
 function secSwissFondue(y) {
   swCheeseChute(y, 1);
+  // 왼쪽·중앙 퐁듀 빗금 막대 숲 (오른쪽 엘리베이터 출구 x >= 500 구역과 겹치지 않게 배치!)
   swSlat(95, y + 155, 195, y + 235);
   swSlat(365, y + 145, 285, y + 230);
   swSlat(425, y + 160, 515, y + 235);
   swSlat(110, y + 365, 165, y + 485);
   swSlat(335, y + 325, 365, y + 445);
-  swSlat(560, y + 340, 625, y + 425);
-  swSlat(135, y + 615, 240, y + 710);
-  swSlat(355, y + 595, 455, y + 695);
-  swSlat(520, y + 605, 610, y + 690);
-  swSlat(255, y + 740, 325, y + 835);
-  swSlat(470, y + 745, 555, y + 835);
+  swSlat(545, y + 340, 600, y + 425);
+  swSlat(135, y + 615, 240, y + 705);
+  swSlat(335, y + 595, 435, y + 685);
+  swSlat(245, y + 745, 345, y + 835);
   // 퐁듀 포크 + 에멘탈 치즈 큐브 2개 + 녹은 치즈 덩어리 2개
   swParts.push({ k: 'fork', x: 235, y: y + 425, r: 46 });
   swParts.push({ k: 'cube', x: 465, y: y + 435, r: 44, topY: y + 160 });
-  swParts.push({ k: 'glob', x: 260, y: y + 650, r: 40 });
-  swParts.push({ k: 'glob', x: 560, y: y + 740, r: 40 });
+  swParts.push({ k: 'glob', x: 255, y: y + 650, r: 40 });
+  swParts.push({ k: 'glob', x: 430, y: y + 755, r: 40 });
   walls.push(new Wall(L, y + 820, 340, y + 1055, 14));
   walls.push(new Wall(R, y + 920, 560, y + 1055, 14));
   swTriBumper(450, y + 1170, 108, 70);
@@ -4207,13 +4206,13 @@ function secSwissFondueRepeat(y) {
   swSlat(325, y + 340, 395, y + 430);
   swSlat(550, y + 325, 585, y + 445);
   swSlat(775, y + 365, 720, y + 485);
-  swSlat(340, y + 610, 435, y + 700);
-  swSlat(515, y + 600, 605, y + 695);
-  swSlat(690, y + 605, 785, y + 700);
+  swSlat(395, y + 605, 485, y + 695);
+  swSlat(545, y + 600, 635, y + 695);
+  swSlat(695, y + 605, 785, y + 700);
   swParts.push({ k: 'cube', x: 445, y: y + 430, r: 44, topY: y + 160 });
   swParts.push({ k: 'fork', x: 675, y: y + 425, r: 46 });
-  swParts.push({ k: 'glob', x: 355, y: y + 735, r: 40 });
-  swParts.push({ k: 'cube', x: 625, y: y + 745, r: 42, topY: y + 540 });
+  swParts.push({ k: 'glob', x: 465, y: y + 750, r: 40 });
+  swParts.push({ k: 'cube', x: 635, y: y + 750, r: 42, topY: y + 540 });
   walls.push(new Wall(L, y + 900, 340, y + 1045, 14));
   walls.push(new Wall(R, y + 810, 560, y + 1045, 14));
   swTriBumper(450, y + 1165, 106, 68);
@@ -4490,8 +4489,8 @@ function drawSwissBack(c, mini = false) {
       p.loopPts.forEach(([lx, ly], i) => i ? c.lineTo(lx, ly) : c.moveTo(lx, ly));
       c.strokeStyle = '#b45309'; c.lineWidth = mini ? 44 : 38; c.stroke();
       c.strokeStyle = '#fef08a'; c.lineWidth = mini ? 32 : 28; c.stroke();
-      // 2) 안쪽 직선 갈래 길
-      c.beginPath(); c.moveTo(p.cx - p.side * 12, p.yBot + 6); c.lineTo(p.innerX, p.innerY);
+      // 2) 안쪽 직선 갈래 길 (충돌 벽 좌표와 일치)
+      c.beginPath(); c.moveTo(p.cx - p.side * 44, p.yBot + 10); c.lineTo(p.innerX, p.innerY);
       c.strokeStyle = '#b45309'; c.lineWidth = mini ? 42 : 34; c.stroke();
       c.strokeStyle = '#fde047'; c.lineWidth = mini ? 30 : 24; c.stroke();
       // 3) 엘리베이터 수직 통로 (반투명 유리관 + 양옆 가이드 레일)
