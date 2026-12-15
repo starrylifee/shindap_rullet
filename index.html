@@ -1456,9 +1456,26 @@ function playFondueFast() {
   [523, 784, 1046].forEach((f, i) => beep(f, 0.10, 'triangle', 0.10, i * 0.035));
 }
 function playFondueSlow() {
-  if (!_sfxGate('fondueSlow', 150)) return;
-  beep(280, 0.12, 'sine', 0.10);
-  beep(195, 0.16, 'sine', 0.09, 0.055);
+  if (!_sfxGate('fondueSlow', 140)) return;
+  const ac = _ensureAudio(); if (!ac) return;
+  try {
+    const t = ac.currentTime;
+    // 치즈 쭈욱~ 늘어나는 쫀득음
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(240, t);
+    o.frequency.exponentialRampToValueAtTime(390, t + 0.14);
+    o.frequency.exponentialRampToValueAtTime(210, t + 0.24);
+    g.gain.setValueAtTime(0.11, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
+    o.connect(g); _connectOut(g);
+    o.start(t); o.stop(t + 0.27);
+  } catch (e) {}
+}
+function playCheeseSnap() {
+  if (!_sfxGate('cheeseSnap', 110)) return;
+  beep(520, 0.06, 'triangle', 0.11);
+  beep(880, 0.08, 'sine', 0.08, 0.03);
 }
 function playSwissBounce() {
   if (!_sfxGate('swissBounce', 85)) return;
@@ -1711,6 +1728,7 @@ class Runner {
     this.jpWheel = null;    // 일본맵 토끼 관람차 탑승 상태
     this.swFastT = 0;       // 스위스맵 퐁듀 포크 빨라짐 남은 시간
     this.swSlowT = 0;       // 스위스맵 치즈 큐브 느려짐 남은 시간
+    this.swTether = null;   // 스위스맵 쭈욱 늘어나는 치즈 줄에 잡힌 상태
     this.swFxCd = 0;        // 스위스맵 효과음 쿨타임
   }
 }
@@ -3591,32 +3609,48 @@ function secJapanRamen(y) {
   jpWall(780, y + 290, 495, y + 415, 20, { art: 'ramenRim', speed: 420 });
   jpParts.push({ k: 'egg', x: 565, y: y + 225, r: 34 });
   jpParts.push({ k: 'naruto', x: 350, y: y + 260, r: 30 });
-  // 도안 가운데: 미끌미끌 면발 3단 지그재그 슬라이드
+  // 도안 가운데: 미끌미끌 면발 3단 지그재그 슬라이드 + 사이사이 회전 휘젓기
   jpNoodleSlide(L, y + 515, 685, y + 735, 24, 2.0, '미끌미끌 면발');
   jpParts.push({ k: 'egg', x: 760, y: y + 610, r: 32 });
+  spinners.push(new Spinner(450, y + 785, 66, 2.4, 2, 12));
   jpNoodleSlide(R, y + 865, 215, y + 1085, 24, 2.0, '미끌미끌 면발');
   jpParts.push({ k: 'naruto', x: 145, y: y + 955, r: 32 });
+  spinners.push(new Spinner(450, y + 1135, 66, -2.4, 2, 12));
   jpNoodleSlide(L, y + 1205, 675, y + 1420, 22, 2.0, '');
   jpParts.push({ k: 'wasabi', x: 755, y: y + 1295, r: 32, showRule: false });
   return y + 1550;
 }
 
-// 일본 ④ 국물 국자 & 국물 파도 풀 & 출구 깔때기
+// 일본 ④ 국물 국자 & 국물 파도 풀 & 대역전 결승 깔때기
 function secJapanBroth(y) {
-  // 도안 오른쪽 아래: 국물이 담긴 라멘 국자 (오른쪽 → 왼쪽, 왼쪽 → 오른쪽)
-  jpLadle(1, 520, y + 255, y + 110);
-  jpParts.push({ k: 'egg', x: 210, y: y + 225, r: 34 });
-  jpLadle(-1, 380, y + 585, y + 445);
-  jpParts.push({ k: 'naruto', x: 690, y: y + 555, r: 34 });
-  // 국물 풀 직전 역전 와사비
-  jpParts.push({ k: 'wasabi', x: 450, y: y + 785, r: 32, showRule: false });
-  // 도안 하단: 물결치는 라멘 국물 풀
-  jpParts.push({ k: 'broth', x: L, y: y + 915, w: R - L, h: 295 });
-  // 도안 맨 아래: 출구 깔때기
-  walls.push(new Wall(L, y + 1225, 365, y + 1390, 14));
-  walls.push(new Wall(R, y + 1225, 535, y + 1390, 14));
-  jpParts.push({ k: 'flag', x: 450, y: y + 1595, w: 220, h: 146, label: '일본 여행 끝!' });
-  return y + 1520;
+  // 도안 오른쪽 아래: 국물이 담긴 라멘 국자 (오른쪽 → 왼쪽, 왼쪽 → 오른쪽) + 반숙 계란·나루토 범퍼
+  jpLadle(1, 520, y + 235, y + 95);
+  jpParts.push({ k: 'egg', x: 205, y: y + 210, r: 34 });
+  jpParts.push({ k: 'wasabi', x: 145, y: y + 360, r: 28, showRule: false });
+  jpLadle(-1, 380, y + 520, y + 385);
+  jpParts.push({ k: 'naruto', x: 695, y: y + 490, r: 34 });
+  jpParts.push({ k: 'wasabi', x: 755, y: y + 625, r: 28, showRule: false });
+  // 국물 풀 입구: 고속 미니 토끼 관람차 (막판 대역전 탑승!)
+  jpParts.push({ k: 'wheel', cx: 450, cy: y + 720, rad: 112, hubR: 32, cabR: 34, cabs: 4, omega: 1.65, showRule: false });
+  jpParts.push({ k: 'egg', x: 175, y: y + 735, r: 30 });
+  jpParts.push({ k: 'naruto', x: 725, y: y + 735, r: 30 });
+  // 도안 하단: 물결치는 라멘 국물 풀 (보글보글 국물 기포 + 회전 휘젓기 + 양옆 역전 와사비!)
+  jpParts.push({ k: 'broth', x: L, y: y + 895, w: R - L, h: 355 });
+  spinners.push(new Spinner(250, y + 995, 76, 2.5, 2, 12));
+  spinners.push(new Spinner(650, y + 995, 76, -2.5, 2, 12));
+  jpParts.push({ k: 'bubble', x: 450, y: y + 1015, r: 44, period: 3.2, offset: 0 });
+  jpParts.push({ k: 'bubble', x: 225, y: y + 1155, r: 40, period: 3.4, offset: 1.6 });
+  jpParts.push({ k: 'bubble', x: 675, y: y + 1155, r: 40, period: 3.4, offset: 0.8 });
+  jpParts.push({ k: 'wasabi', x: 135, y: y + 1095, r: 28, showRule: false });
+  jpParts.push({ k: 'wasabi', x: 765, y: y + 1095, r: 28, showRule: false });
+  jpParts.push({ k: 'egg', x: 355, y: y + 1135, r: 26 });
+  jpParts.push({ k: 'naruto', x: 545, y: y + 1135, r: 26 });
+  // 도안 맨 아래: 출구 깔때기 + 결승 문 앞 마지막 회전 휘젓기!
+  walls.push(new Wall(L, y + 1255, 355, y + 1410, 14));
+  walls.push(new Wall(R, y + 1255, 545, y + 1410, 14));
+  spinners.push(new Spinner(450, y + 1295, 72, 2.8, 2, 12));
+  jpParts.push({ k: 'flag', x: 450, y: y + 1615, w: 220, h: 146, label: '일본 여행 끝!' });
+  return y + 1540;
 }
 
 function jpWheelCabPos(p, idx, t) {
@@ -3656,11 +3690,11 @@ function stepJapan(r, sub) {
           r.jpWasabiT = 1.0;
           const sp = Math.hypot(r.vx, r.vy);
           if (sp > 40) {
-            const target = Math.min(MAX_SPEED * 0.92, Math.max(sp * 2.2, 860));
+            const target = Math.min(MAX_SPEED * 0.72, Math.max(sp * 1.25, 580));
             r.vx = (r.vx / sp) * target;
-            r.vy = Math.max(260, (r.vy / sp) * target);
+            r.vy = Math.max(220, (r.vy / sp) * target);
           } else {
-            r.vy = 780;
+            r.vy = 520;
           }
           playWasabiBoost();
           burstParticles(p.x, p.y, '#84cc16', 14);
@@ -3686,6 +3720,17 @@ function stepJapan(r, sub) {
       }
     } else if (p.k === 'naruto' || p.k === 'egg') {
       if (solid && collideCircle(r, p.x, p.y, p.r, true)) beepBounce(p.k === 'egg' ? 320 : 280);
+    } else if (p.k === 'bubble') {
+      // 보글보글 끓어오르는 라멘 국물 기포: 터질 때 구슬을 위로 퐁~ 띄워 역전 유도!
+      const boiling = ((simT + p.offset) % p.period) < 1.25;
+      if (boiling && r.jpFxCd <= 0 && Math.hypot(r.x - p.x, r.y - p.y) < p.r + r.r + 12) {
+        r.vy = Math.min(r.vy, -540);
+        r.vx += (Math.random() < 0.5 ? -1 : 1) * (180 + Math.random() * 180);
+        r.jpFxCd = 0.55;
+        playSplash(false);
+        burstParticles(p.x, p.y, '#fef3c7', 10);
+        spawnFloatText(r.x, r.y - 24, '보글보글! 🫧', '#b45309');
+      }
     } else if (p.k === 'broth') {
       if (r.x > p.x && r.x < p.x + p.w && r.y > p.y && r.y < p.y + p.h) {
         const wasabiCut = r.jpWasabiT > 0 ? 0.35 : 1.0;
@@ -4008,6 +4053,27 @@ function drawJapan(c, mini = false) {
       }
       c.stroke();
       c.restore();
+    } else if (p.k === 'bubble') {
+      // 보글보글 국물 기포 (활성 시 펄쩍 끓어오르며 반짝인다)
+      const ph = (t + p.offset) % p.period;
+      const boiling = ph < 1.25;
+      c.save(); c.translate(p.x, p.y);
+      c.fillStyle = boiling ? 'rgba(254,243,199,0.58)' : 'rgba(254,243,199,0.18)';
+      c.strokeStyle = boiling ? '#fef08a' : 'rgba(254,243,199,0.45)';
+      c.lineWidth = boiling ? 4 : 2.5;
+      const sc = boiling ? 1 + Math.sin(ph * 14) * 0.12 : 0.78;
+      c.beginPath(); c.arc(0, 0, p.r * sc, 0, Math.PI * 2); c.fill(); c.stroke();
+      if (!mini) {
+        for (let i = 0; i < 3; i++) {
+          const ang = t * 2.5 + i * 2.1;
+          const bx = Math.cos(ang) * p.r * 0.42;
+          const by = boiling ? -((t * 70 + i * 24) % 44) : Math.sin(ang) * p.r * 0.3;
+          c.fillStyle = boiling ? '#fffbebee' : '#fffbeb77';
+          c.beginPath(); c.arc(bx, by, boiling ? 8 - i * 1.5 : 5, 0, Math.PI * 2); c.fill();
+        }
+        if (boiling) krText(c, '보글!', 0, -p.r - 12, 16, '#fffbeb', 900);
+      }
+      c.restore();
     }
   }
   c.restore();
@@ -4146,9 +4212,10 @@ function secSwissFondueRepeat(y) {
 
 // 스위스 ④ 결승 구간: 알프스 결승봉 + 5연속 돌아감 바퀴 + 여닫이 문 + 3갈래 끝 + 스위스 국기
 function secSwissFinale(y) {
-  // 알프스 산맥 (도안 하단 왼쪽) + 스위스 국기 (도안 하단 오른쪽)
+  // 알프스 산맥 (도안 하단 왼쪽) + 스위스 국기 (도안 하단 오른쪽) + 막판 늘어나는 치즈 큐브!
   swAlpsPeak(210, y + 410, 146, 180, true);
   swAlpsPeak(445, y + 430, 146, 185, true);
+  swParts.push({ k: 'cube', x: 330, y: y + 175, r: 42, topY: y + 10 });
   swParts.push({ k: 'flag', x: 725, y: y + 320, w: 195, h: 145, label: '스위스 국기' });
   // 5연속 '돌아감' 회전 바퀴 (도안 하단 중앙 5개 바퀴 그대로!)
   swParts.push({ k: 'spinLabel', x: 450, y: y + 635, text: '돌아감 ↻' });
@@ -4189,9 +4256,32 @@ function stepSwiss(r, sub) {
   if (r.swFastT > 0) r.swFastT = Math.max(0, r.swFastT - sub);
   if (r.swSlowT > 0) r.swSlowT = Math.max(0, r.swSlowT - sub);
   if (r.swFxCd > 0) r.swFxCd = Math.max(0, r.swFxCd - sub);
-  if (r.swSlowT > 0) {
-    r.vx *= 1 - 1.55 * sub;
-    r.vy *= 1 - 1.55 * sub;
+  // 쭈욱 늘어나는 치즈 줄 물리: 끈적하게 잡아당기다가 한계까지 늘어나면 뚝! 끊어짐
+  if (r.swTether) {
+    const th = r.swTether;
+    th.t += sub;
+    const dx = th.ax - r.x, dy = th.ay - r.y;
+    const d = Math.hypot(dx, dy) || 1;
+    // 끈적한 치즈 점성 감속 + 탄성 잡아당김 (중력보다 약해 쭈욱 늘어나다 결국 끊어짐)
+    r.vx *= 1 - 2.35 * sub;
+    r.vy *= 1 - 2.15 * sub;
+    if (d > 24) {
+      const pull = Math.min(820, (d - 24) * 5.2);
+      r.vx += (dx / d) * pull * sub;
+      r.vy += (dy / d) * pull * sub;
+    }
+    if (d >= th.maxLen || th.t >= th.maxT) {
+      r.swTether = null;
+      r.swSlowT = 0.45;
+      r.vy += 120;
+      playCheeseSnap();
+      burstParticles((th.ax + r.x) / 2, (th.ay + r.y) / 2, '#facc15', 7);
+      burstParticles(r.x, r.y, '#fef08a', 6);
+      spawnFloatText(r.x, r.y - 24, '치즈 뚝! 🧀', '#b45309');
+    }
+  } else if (r.swSlowT > 0) {
+    r.vx *= 1 - 1.35 * sub;
+    r.vy *= 1 - 1.35 * sub;
   }
   const solid = !(r.ghostT > 0);
   for (const p of swParts) {
@@ -4210,6 +4300,7 @@ function stepSwiss(r, sub) {
         if (r.swFastT < 1.2) {
           r.swFastT = 2.0;
           r.swSlowT = 0;
+          r.swTether = null; // 포크로 치즈 줄 끊고 가속!
           r.vy = Math.max(r.vy + 220, 620);
           playFondueFast();
           burstParticles(p.x, p.y, '#facc15', 10);
@@ -4217,15 +4308,14 @@ function stepSwiss(r, sub) {
         }
       }
     } else if (p.k === 'cube') {
-      if (Math.hypot(r.x - p.x, r.y - p.y) < p.r + r.r) {
-        if (r.swSlowT < 0.9) {
-          r.swSlowT = 1.5;
-          r.swFastT = 0;
-          r.vx *= 0.65; r.vy *= 0.65;
-          playFondueSlow();
-          burstParticles(p.x, p.y, '#fde68a', 8);
-          spawnFloatText(r.x, r.y - 26, '치즈 큐브 느려짐... 🧀', '#b45309');
-        }
+      if (!r.swTether && !r.swSeen?.has(p) && Math.hypot(r.x - p.x, r.y - p.y) < p.r + r.r + 14) {
+        (r.swSeen ||= new Set()).add(p);
+        r.swFastT = 0;
+        r.vx *= 0.48; r.vy *= 0.48;
+        r.swTether = { ax: p.x, ay: p.y + 10, p, t: 0, maxT: 1.75, maxLen: 205 };
+        playFondueSlow();
+        burstParticles(p.x, p.y + 12, '#fde047', 10);
+        spawnFloatText(r.x, r.y - 28, '치즈 쭈욱~ 🧀', '#b45309');
       }
     } else if (p.k === 'cheese') {
       if (r.x > p.x && r.x < p.x + p.w && r.y > p.y && r.y < p.y + p.h) {
@@ -4287,9 +4377,9 @@ function drawSwissBack(c, mini = false) {
       c.fillRect(p.x - thick / 2, p.y - arm / 2, thick, arm);
       if (p.label && !mini) krText(c, p.label, p.x, p.y - p.h / 2 - 22, 22, '#991b1b', 900);
     } else if (p.k === 'cheese') {
-      // 수직 치즈 퐁듀 급강하 통 + 하단 곡선 슈트
+      // 수직 치즈 퐁듀 급강하 통 + 하단 곡선 슈트 (녹은 치즈가 보글보글 흐르는 연출)
       const g = c.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
-      g.addColorStop(0, '#fde047ee'); g.addColorStop(0.6, '#f59e0bee'); g.addColorStop(1, '#d97706ee');
+      g.addColorStop(0, '#fef08aee'); g.addColorStop(0.55, '#facc15ee'); g.addColorStop(1, '#d97706ee');
       c.fillStyle = g; c.strokeStyle = '#92400e'; c.lineWidth = 5;
       krRound(c, p.x - 6, p.y, p.w + 12, p.h + 10, 22); c.fill(); c.stroke();
       // 하단 곡선 치즈 슈트
@@ -4299,6 +4389,27 @@ function drawSwissBack(c, mini = false) {
       c.quadraticCurveTo(p.x + p.w / 2, p.outY - 10, p.outX, p.outY);
       c.stroke();
       if (!mini) {
+        c.strokeStyle = '#fef08acc'; c.lineWidth = 10;
+        c.setLineDash([28, 22]); c.lineDashOffset = -t * 210;
+        c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
+        // 통 윗부분 넘쳐흐르는 녹은 치즈 방울
+        c.fillStyle = '#fde047'; c.strokeStyle = '#b45309'; c.lineWidth = 2.5;
+        for (let i = 0; i < 4; i++) {
+          const dx = p.x + 16 + i * 28;
+          const drip = 24 + Math.sin(t * 2.2 + i * 1.5) * 9;
+          c.beginPath();
+          c.moveTo(dx - 11, p.y + 8);
+          c.quadraticCurveTo(dx - 6, p.y + 8 + drip, dx, p.y + 8 + drip);
+          c.quadraticCurveTo(dx + 6, p.y + 8 + drip, dx + 11, p.y + 8);
+          c.closePath(); c.fill(); c.stroke();
+        }
+        // 통 안쪽 보글보글 녹은 치즈 기포
+        c.fillStyle = 'rgba(255,251,235,0.42)';
+        for (let i = 0; i < 6; i++) {
+          const bx = p.x + 22 + ((i * 37) % (p.w - 44));
+          const by = p.y + 95 + ((t * 90 + i * 82) % (p.h - 140));
+          c.beginPath(); c.arc(bx, by, 5 + (i % 3) * 3, 0, Math.PI * 2); c.fill();
+        }
         // '↓ 열림' 입구 표시 + 치즈 라벨 + 움직이는 화살표
         krText(c, '↓ 열림', p.x + p.w / 2 - p.side * 42, p.y - 72, 18, '#92400e', 900);
         c.fillStyle = '#fffbeb'; c.strokeStyle = '#b45309'; c.lineWidth = 3;
@@ -4357,11 +4468,24 @@ function drawSwiss(c, mini = false) {
       c.restore();
       if (!mini) krText(c, '빨라짐!', p.x, p.y + p.r + 18, 19, '#ca8a04', 900);
     } else if (p.k === 'cube') {
-      // 꼬치에 꽂힌 3D 식빵/치즈 큐브 ('느려짐')
+      // 꼬치에 꽂힌 3D 녹아내리는 스위스 치즈 큐브 ('쭈욱~ 느려짐')
       c.save();
       c.strokeStyle = '#92400e'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(p.x + 12, p.y - 26); c.lineTo(p.x + 42, p.topY); c.stroke();
       c.translate(p.x, p.y);
+      // 아래로 주르륵 녹아내리는 치즈 방울 (애니메이션)
+      if (!mini) {
+        c.fillStyle = '#facc15'; c.strokeStyle = '#ca8a04'; c.lineWidth = 2.2;
+        for (const [dx, ph, h0] of [[-18, 0, 22], [2, 1.8, 30], [20, 3.2, 18]]) {
+          const drip = h0 + Math.sin(t * 2.6 + ph) * 8;
+          c.beginPath();
+          c.moveTo(dx - 7, 16);
+          c.quadraticCurveTo(dx - 3, 16 + drip * 0.6, dx - 4, 16 + drip);
+          c.arc(dx, 16 + drip, 4.5, Math.PI, 0, true);
+          c.quadraticCurveTo(dx + 3, 16 + drip * 0.6, dx + 7, 16);
+          c.closePath(); c.fill(); c.stroke();
+        }
+      }
       // 3D 큐브 윗면·앞면·옆면
       c.fillStyle = '#fef08a'; c.strokeStyle = '#a16207'; c.lineWidth = 3;
       c.beginPath(); c.moveTo(-28, -16); c.lineTo(-4, -34); c.lineTo(34, -34); c.lineTo(12, -16); c.closePath(); c.fill(); c.stroke();
@@ -4369,8 +4493,15 @@ function drawSwiss(c, mini = false) {
       c.beginPath(); c.moveTo(-28, -16); c.lineTo(12, -16); c.lineTo(12, 24); c.lineTo(-28, 24); c.closePath(); c.fill(); c.stroke();
       c.fillStyle = '#eab308';
       c.beginPath(); c.moveTo(12, -16); c.lineTo(34, -34); c.lineTo(34, 6); c.lineTo(12, 24); c.closePath(); c.fill(); c.stroke();
+      // 스위스 에멘탈 치즈 구멍 + 윤기
+      if (!mini) {
+        c.fillStyle = '#ca8a04';
+        for (const [hx, hy, hr] of [[-15, 2, 5.5], [1, 13, 4], [-5, -6, 3.5], [22, -8, 4.5], [4, -25, 4]]) {
+          c.beginPath(); c.arc(hx, hy, hr, 0, Math.PI * 2); c.fill();
+        }
+      }
       c.restore();
-      if (!mini) krText(c, '느려짐', p.x, p.y + p.r + 16, 19, '#b45309', 900);
+      if (!mini) krText(c, '치즈 쭈욱~ (느려짐)', p.x, p.y + p.r + 22, 18, '#b45309', 900);
     } else if (p.k === 'triArt') {
       // '튕김' 역삼각형 범퍼
       const lx = p.cx - p.w / 2, rx = p.cx + p.w / 2, ty = p.cy - p.h / 2, by = p.cy + p.h / 2;
@@ -4427,6 +4558,47 @@ function drawSwiss(c, mini = false) {
       c.strokeStyle = '#f87171'; c.lineWidth = 10; c.stroke();
       c.fillStyle = '#1e293b';
       c.beginPath(); c.arc(p.px, p.py, 9, 0, Math.PI * 2); c.fill();
+    }
+  }
+  // 쭈욱 늘어나는 치즈 줄 렌더링 (치즈 큐브 ↔ 잡힌 구슬 사이에 모짜렐라처럼 가늘어지며 늘어남!)
+  if (!mini) {
+    for (const r of runners) {
+      if (r.finished || r.swallowed || !r.swTether) continue;
+      const th = r.swTether;
+      const dx = r.x - th.ax, dy = r.y - th.ay;
+      const d = Math.hypot(dx, dy) || 1;
+      const stretch = Math.min(1, d / th.maxLen);
+      const nx = -dy / d, ny = dx / d;
+      const wA = 22 * (1 - stretch * 0.35);
+      const wB = 14 * (1 - stretch * 0.25);
+      const wM = Math.max(2.6, 15 * (1 - stretch * 0.84));
+      const mx = (th.ax + r.x) * 0.5, my = (th.ay + r.y) * 0.5 + 10 * (1 - stretch * 0.5);
+      // 메인 늘어나는 치즈 브리지 (양끝은 넓고 가운데는 팽팽하게 얇아지는 모래시계 곡선)
+      const g = c.createLinearGradient(th.ax, th.ay, r.x, r.y);
+      g.addColorStop(0, '#fde047'); g.addColorStop(0.5, '#facc15'); g.addColorStop(1, '#f59e0b');
+      c.fillStyle = g; c.strokeStyle = '#b45309'; c.lineWidth = 2.4;
+      c.beginPath();
+      c.moveTo(th.ax + nx * wA, th.ay + ny * wA);
+      c.quadraticCurveTo(mx + nx * wM, my + ny * wM, r.x + nx * wB, r.y + ny * wB);
+      c.lineTo(r.x - nx * wB, r.y - ny * wB);
+      c.quadraticCurveTo(mx - nx * wM, my - ny * wM, th.ax - nx * wA, th.ay - ny * wA);
+      c.closePath(); c.fill(); c.stroke();
+      // 치즈 광택 하이라이트
+      c.strokeStyle = 'rgba(255,255,255,0.68)'; c.lineWidth = Math.max(1.5, wM * 0.45);
+      c.beginPath();
+      c.moveTo(th.ax + nx * wA * 0.35, th.ay + ny * wA * 0.35);
+      c.quadraticCurveTo(mx + nx * wM * 0.3, my + ny * wM * 0.3, r.x + nx * wB * 0.3, r.y + ny * wB * 0.3);
+      c.stroke();
+      // 옆으로 갈라지는 얇은 치즈 가닥 2줄 (진짜 녹은 치즈 느낌!)
+      if (stretch < 0.88) {
+        c.strokeStyle = '#facc15cc'; c.lineWidth = Math.max(1.4, 4.2 * (1 - stretch));
+        for (const s of [-1, 1]) {
+          c.beginPath();
+          c.moveTo(th.ax + nx * wA * 0.85 * s, th.ay + ny * wA * 0.85 * s);
+          c.quadraticCurveTo(mx + nx * (wM + 10) * s, my + ny * (wM + 10) * s + 6, r.x + nx * wB * 0.75 * s, r.y + ny * wB * 0.75 * s);
+          c.stroke();
+        }
+      }
     }
   }
   c.restore();
@@ -6706,7 +6878,7 @@ function stepPhysics(dt) {
       const speedMult = (r.milkBoostT > 0 ? 1.10 : 1.0)
         * (r.shoeBoostT > 0 ? 1.28 : 1.0)
         * (r.iceSlideT > 0 ? 1.12 : 1.0)
-        * (r.jpWasabiT > 0 ? 2.55 : 1.0)
+        * (r.jpWasabiT > 0 ? 1.75 : 1.0)
         * (r.jpNoodleT > 0 ? 1.15 : 1.0)
         * (r.swFastT > 0 ? 1.42 : 1.0);
       const ghostGrav = r.ghostT > 0 ? 0.68 : 1.0;
@@ -9921,14 +10093,20 @@ function drawRunners() {
       ctx.strokeStyle = 'rgba(234,179,8,0.9)';
       ctx.lineWidth = 3.5;
       ctx.stroke();
-    } else if (isSwSlow) {
+    } else if (isSwSlow || r.swTether) {
+      // 녹은 치즈가 공에 묻어 주르륵 흐르는 연출!
+      ctx.save();
+      ctx.fillStyle = 'rgba(250,204,21,0.72)';
+      ctx.strokeStyle = '#ca8a04';
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, dr + 7, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(217,119,6,0.85)';
-      ctx.lineWidth = 4;
-      ctx.setLineDash([6, 5]);
-      ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.arc(r.x, r.y, dr + 4, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.lineTo(r.x + dr + 3, r.y + 8);
+      ctx.quadraticCurveTo(r.x + dr * 0.4, r.y + 16, r.x, r.y + 6);
+      ctx.quadraticCurveTo(r.x - dr * 0.4, r.y + 18, r.x - dr - 3, r.y + 7);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
 
     // 웜홀 워프 네온 잔광
