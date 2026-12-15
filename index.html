@@ -1729,6 +1729,7 @@ class Runner {
     this.swFastT = 0;       // 스위스맵 퐁듀 포크 빨라짐 남은 시간
     this.swSlowT = 0;       // 스위스맵 치즈 큐브 느려짐 남은 시간
     this.swTether = null;   // 스위스맵 쭈욱 늘어나는 치즈 줄에 잡힌 상태
+    this.swElev = null;     // 스위스맵 치즈 엘리베이터 탑승 상태
     this.swFxCd = 0;        // 스위스맵 효과음 쿨타임
   }
 }
@@ -4091,7 +4092,7 @@ function swWall(x1, y1, x2, y2, t = 14, style = 'swHidden', sw = null) {
 function swBounceSeg(x1, y1, x2, y2, t = 16, e = 1.32) {
   swParts.push({ k: 'bseg', x1, y1, x2, y2, t, e });
 }
-// 튕김 삼각형 범퍼 (도안 중앙 목의 '튕김' 역삼각형)
+// 튕김 삼각형 범퍼 (구멍 뚫린 스위스 에멘탈 치즈 조각!)
 function swTriBumper(cx, cy, w = 104, h = 68) {
   const lx = cx - w / 2, rx = cx + w / 2, ty = cy - h / 2, by = cy + h / 2;
   swBounceSeg(lx, ty, rx, ty, 12, 0.96);
@@ -4101,51 +4102,60 @@ function swTriBumper(cx, cy, w = 104, h = 68) {
   swParts.push({ k: 'triArt', cx, cy, w, h });
 }
 // 알프스 눈 덮인 산봉우리 (튕김 경사 + 꼭대기 범퍼로 걸림 방지)
-function swAlpsPeak(cx, baseY, w, h, label = false) {
+function swAlpsPeak(cx, baseY, w, h) {
   const lx = cx - w / 2, rx = cx + w / 2, ty = baseY - h;
   swBounceSeg(lx, baseY, cx, ty, 14, 0.94);
   swBounceSeg(rx, baseY, cx, ty, 14, 0.94);
   swParts.push({ k: 'bump', x: cx, y: ty + 6, r: 17, e: 1.02 });
-  swParts.push({ k: 'alps', cx, baseY, w, h, label });
+  swParts.push({ k: 'alps', cx, baseY, w, h });
 }
 // 퐁듀 빗금 막대 숲 (도안 상단의 기울어진 막대들 — 모두 경사가 있어 끼지 않는다)
 function swSlat(x1, y1, x2, y2) {
   walls.push(new Wall(x1, y1, x2, y2, 11, 'swSlat'));
 }
-// 치즈 퐁듀 급강하 파이프 (side: 1 오른쪽 / -1 왼쪽)
-function swCheeseChute(y, side = 1) {
-  const cx = side > 0 ? 735 : 165;
-  const xL = cx - 64, xR = cx + 64;
-  const outerX = side > 0 ? xR : xL;
-  const innerX = side > 0 ? xL : xR;
-  // 위쪽 '↓ 열림' 입구 깔때기
+// 치즈 엘리베이터 (위에서 아래로 스윽 빠르게 내려온 뒤 아래쪽 두 갈래 길로 분기! side: 1 오른쪽 / -1 왼쪽)
+function swCheeseChute(y, side = 1, h = 520) {
+  const cx = side > 0 ? 705 : 195;
+  const xL = cx - 58, xR = cx + 58;
+  const yTop = y + 185, yBot = yTop + h;
+  // 위쪽 입구 깔때기
   if (side > 0) {
-    walls.push(new Wall(510, y + 70, xL, y + 185, 14));
-    walls.push(new Wall(R, y + 55, xR, y + 185, 14));
+    walls.push(new Wall(515, y + 70, xL, yTop, 14));
+    walls.push(new Wall(R, y + 55, xR, yTop, 14));
   } else {
-    walls.push(new Wall(L, y + 55, xL, y + 185, 14));
-    walls.push(new Wall(390, y + 70, xR, y + 185, 14));
+    walls.push(new Wall(L, y + 55, xL, yTop, 14));
+    walls.push(new Wall(385, y + 70, xR, yTop, 14));
   }
-  // 수직 치즈 통 벽 (안쪽 벽을 먼저 끝내 출구를 넓게 연다)
-  swWall(innerX, y + 185, innerX, y + 675, 14);
-  swWall(outerX, y + 185, outerX, y + 765, 14);
-  // 치즈 통 바닥 곡선 슬라이드 (바깥벽에서 중앙 쪽으로 슝~ 빠져나옴)
-  const midX = cx - side * 40;
-  const outX = side > 0 ? 520 : 380;
-  swWall(outerX, y + 765, midX, y + 895, 16, 'swHidden', { speed: 680 });
-  swWall(midX, y + 895, outX, y + 985, 16, 'swHidden', { speed: 680 });
-  // 급강하 가속 존
-  swParts.push({ k: 'cheese', x: xL + 6, y: y + 175, w: 116, h: 555, side, outX, outY: y + 985 });
+  // 엘리베이터 수직 통로 양옆 벽 (안쪽 벽은 아래를 여유 있게 터서 끼임 방지)
+  const innerWallX = side > 0 ? xL : xR;
+  const outerWallX = side > 0 ? xR : xL;
+  swWall(innerWallX, yTop, innerWallX, yBot - 38, 12);
+  swWall(outerWallX, yTop, outerWallX, yBot - 16, 12);
+  // 아래쪽 두 갈래 길:
+  //   1) 안쪽 직선 길 (내부로 비스듬히 내려감)
+  //   2) 바깥쪽 곡선 길 (바깥으로 둥글게 돌아 아래로 합류)
+  const innerX = cx - side * 195, innerY = yBot + 145;
+  const loopPts = [
+    [cx + side * 46, yBot - 10],
+    [cx + side * 116, yBot + 45],
+    [cx + side * 104, yBot + 145],
+    [cx - side * 12, yBot + 205],
+    [cx - side * 175, yBot + 225],
+  ];
+  // 안쪽 직선 길 바닥 벽 (엘리베이터 아래쪽에서 매끄럽게 이어져 걸림 없음)
+  swWall(cx - side * 44, yBot + 10, innerX, innerY, 14, 'swHidden', { speed: 580 });
+  swParts.push({
+    k: 'elev', cx, xL, xR, yTop, yBot, side,
+    innerX, innerY, loopPts,
+  });
 }
 
-// 스위스 ① 치즈 퐁듀 숲 & 치즈 급강하 파이프 + 튕김 삼각 범퍼 + 움직임 링
+// 스위스 ① 치즈 퐁듀 숲 & 치즈 급강하 파이프 + 치즈 조각 범퍼 + 움직임 시계 링
 function secSwissFondue(y) {
-  // 오른쪽 치즈 급강하 파이프 (도안 상단 오른쪽 그대로!)
   swCheeseChute(y, 1);
-  // 왼쪽·중앙 퐁듀 빗금 막대 숲
-  swSlat(95, y + 155, 205, y + 235);
-  swSlat(320, y + 145, 235, y + 230);
-  swSlat(415, y + 160, 505, y + 235);
+  swSlat(95, y + 155, 195, y + 235);
+  swSlat(365, y + 145, 285, y + 230);
+  swSlat(425, y + 160, 515, y + 235);
   swSlat(110, y + 365, 165, y + 485);
   swSlat(335, y + 325, 365, y + 445);
   swSlat(560, y + 340, 625, y + 425);
@@ -4154,88 +4164,112 @@ function secSwissFondue(y) {
   swSlat(520, y + 605, 610, y + 690);
   swSlat(255, y + 740, 325, y + 835);
   swSlat(470, y + 745, 555, y + 835);
-  // 퐁듀 포크 ('빨라짐') & 치즈 큐브 ('느려짐')
+  // 퐁듀 포크 + 에멘탈 치즈 큐브 2개 + 녹은 치즈 덩어리 2개
   swParts.push({ k: 'fork', x: 235, y: y + 425, r: 46 });
   swParts.push({ k: 'cube', x: 465, y: y + 435, r: 44, topY: y + 160 });
-  // 아래쪽 중앙 깔때기 + '튕김' 역삼각형
+  swParts.push({ k: 'glob', x: 260, y: y + 650, r: 40 });
+  swParts.push({ k: 'glob', x: 560, y: y + 740, r: 40 });
   walls.push(new Wall(L, y + 820, 340, y + 1055, 14));
   walls.push(new Wall(R, y + 920, 560, y + 1055, 14));
   swTriBumper(450, y + 1170, 108, 70);
-  // '움직임' 시계 링 (좌우·회전 움직임)
-  swParts.push({ k: 'ring', bx: 615, cy: y + 1370, amp: 82, rad: 64, freq: 1.55, omega: 1.9, showLabel: true });
-  swSlat(135, y + 1310, 295, y + 1425);
-  return y + 1550;
+  swParts.push({ k: 'cube', x: 235, y: y + 1235, r: 40, topY: y + 1060 });
+  swParts.push({ k: 'ring', bx: 615, cy: y + 1390, amp: 82, rad: 64, freq: 1.55, omega: 1.9 });
+  swSlat(135, y + 1330, 295, y + 1445);
+  return y + 1580;
 }
 
-// 스위스 ② 알프스 산맥(튕김!) & 스위스 국기 & 움직임 링
+// 스위스 ② 알프스 산맥 & 스위스 국기 & 치즈 덩어리 · 움직임 시계 링
 function secSwissAlps(y) {
-  swParts.push({ k: 'flag', x: 745, y: y + 130, w: 150, h: 112, label: '스위스 국기' });
-  // 알프스 3연봉 (눈 덮인 튕김 산맥! 봉우리 사이 110px 이상 여유 통로)
-  swAlpsPeak(205, y + 455, 138, 185, true);
-  swAlpsPeak(450, y + 495, 138, 190, true);
-  swAlpsPeak(695, y + 455, 138, 180, false);
-  // 중앙 움직임 링 + 양옆 포크(빨라짐) · 치즈 큐브(느려짐) 반복!
-  swParts.push({ k: 'ring', bx: 450, cy: y + 775, amp: 120, rad: 68, freq: 1.35, omega: -2.0, showLabel: true });
-  swParts.push({ k: 'fork', x: 165, y: y + 795, r: 44 });
-  swParts.push({ k: 'cube', x: 735, y: y + 795, r: 42, topY: y + 610 });
-  // 하단 쌍둥이 알프스 산봉우리 (넓은 중앙·양옆 계곡!)
-  swAlpsPeak(280, y + 1345, 172, 210, false);
-  swAlpsPeak(620, y + 1345, 172, 210, true);
-  swTriBumper(450, y + 1065, 96, 62);
-  return y + 1520;
+  swParts.push({ k: 'flag', x: 745, y: y + 130, w: 150, h: 112 });
+  swAlpsPeak(205, y + 455, 138, 185);
+  swAlpsPeak(450, y + 495, 138, 190);
+  swAlpsPeak(695, y + 455, 138, 180);
+  // 산봉우리 사이사이 늘어나는 치즈 덩어리!
+  swParts.push({ k: 'glob', x: 328, y: y + 365, r: 38 });
+  swParts.push({ k: 'glob', x: 572, y: y + 365, r: 38 });
+  swParts.push({ k: 'ring', bx: 450, cy: y + 785, amp: 120, rad: 68, freq: 1.35, omega: -2.0 });
+  swParts.push({ k: 'fork', x: 165, y: y + 805, r: 44 });
+  swParts.push({ k: 'cube', x: 735, y: y + 805, r: 42, topY: y + 610 });
+  swParts.push({ k: 'cube', x: 225, y: y + 1015, r: 40, topY: y + 860 });
+  swParts.push({ k: 'glob', x: 675, y: y + 1020, r: 38 });
+  swAlpsPeak(280, y + 1385, 172, 210);
+  swAlpsPeak(620, y + 1385, 172, 210);
+  swTriBumper(450, y + 1110, 96, 62);
+  return y + 1560;
 }
 
-// 스위스 ③ 퐁듀 2차 코스 (좌우 반전 치즈 급강하 + 포크·치즈 큐브 + 쌍둥이 움직임 링)
+// 스위스 ③ 퐁듀 2차 코스 (좌우 반전 치즈 급강하 + 치즈 큐브·덩어리 + 쌍둥이 시계 링)
 function secSwissFondueRepeat(y) {
-  // 왼쪽 치즈 급강하 파이프
   swCheeseChute(y, -1);
-  // 오른쪽·중앙 퐁듀 빗금 막대 숲
   swSlat(405, y + 155, 495, y + 235);
   swSlat(675, y + 150, 585, y + 230);
   swSlat(785, y + 165, 705, y + 240);
   swSlat(325, y + 340, 395, y + 430);
   swSlat(550, y + 325, 585, y + 445);
   swSlat(775, y + 365, 720, y + 485);
-  swSlat(340, y + 610, 440, y + 700);
-  swSlat(520, y + 600, 620, y + 695);
-  swSlat(740, y + 615, 650, y + 710);
+  swSlat(340, y + 610, 435, y + 700);
+  swSlat(515, y + 600, 605, y + 695);
+  swSlat(690, y + 605, 785, y + 700);
   swParts.push({ k: 'cube', x: 445, y: y + 430, r: 44, topY: y + 160 });
   swParts.push({ k: 'fork', x: 675, y: y + 425, r: 46 });
-  // 하단 깔때기 + 튕김 삼각 범퍼 + 쌍둥이 움직임 링
+  swParts.push({ k: 'glob', x: 355, y: y + 735, r: 40 });
+  swParts.push({ k: 'cube', x: 625, y: y + 745, r: 42, topY: y + 540 });
   walls.push(new Wall(L, y + 900, 340, y + 1045, 14));
   walls.push(new Wall(R, y + 810, 560, y + 1045, 14));
-  swTriBumper(450, y + 1145, 106, 68);
-  swParts.push({ k: 'ring', bx: 270, cy: y + 1345, amp: 66, rad: 60, freq: 1.6, omega: 2.1, showLabel: false });
-  swParts.push({ k: 'ring', bx: 630, cy: y + 1345, amp: 66, rad: 60, freq: 1.6, omega: -2.1, showLabel: false });
-  return y + 1520;
+  swTriBumper(450, y + 1165, 106, 68);
+  swParts.push({ k: 'ring', bx: 270, cy: y + 1375, amp: 66, rad: 60, freq: 1.6, omega: 2.1 });
+  swParts.push({ k: 'ring', bx: 630, cy: y + 1375, amp: 66, rad: 60, freq: 1.6, omega: -2.1 });
+  swParts.push({ k: 'glob', x: 450, y: y + 1410, r: 40 });
+  return y + 1580;
 }
 
-// 스위스 ④ 결승 구간: 알프스 결승봉 + 5연속 돌아감 바퀴 + 여닫이 문 + 3갈래 끝 + 스위스 국기
+// 스위스 ⑤ 치즈 퐁듀 냄비 대잔치 (양쪽 미니 치즈 폭포 + 녹은 치즈 호수 + 치즈 큐브·덩어리 가득!)
+function secSwissCheesePot(y) {
+  // 양쪽 미니 치즈 급강하 폭포
+  swCheeseChute(y, 1, 370);
+  swCheeseChute(y, -1, 370);
+  swParts.push({ k: 'cube', x: 450, y: y + 250, r: 46, topY: y + 50 });
+  swParts.push({ k: 'fork', x: 350, y: y + 435, r: 42 });
+  swParts.push({ k: 'fork', x: 550, y: y + 435, r: 42 });
+  // 중앙 보글보글 녹은 치즈 퐁듀 호수 (끈적한 치즈 + 늘어나는 치즈 덩어리 4개 + 치즈 조각 범퍼!)
+  swParts.push({ k: 'cheesePool', x: L, y: y + 760, w: R - L, h: 420 });
+  swParts.push({ k: 'glob', x: 220, y: y + 865, r: 42 });
+  swParts.push({ k: 'glob', x: 450, y: y + 920, r: 44 });
+  swParts.push({ k: 'glob', x: 680, y: y + 865, r: 42 });
+  swTriBumper(325, y + 1045, 98, 64);
+  swTriBumper(575, y + 1045, 98, 64);
+  swParts.push({ k: 'cube', x: 185, y: y + 1140, r: 42, topY: y + 960 });
+  swParts.push({ k: 'cube', x: 715, y: y + 1140, r: 42, topY: y + 960 });
+  swParts.push({ k: 'fork', x: 450, y: y + 1235, r: 44 });
+  swParts.push({ k: 'ring', bx: 450, cy: y + 1435, amp: 145, rad: 66, freq: 1.5, omega: 2.2 });
+  swParts.push({ k: 'glob', x: 215, y: y + 1455, r: 38 });
+  swParts.push({ k: 'glob', x: 685, y: y + 1455, r: 38 });
+  return y + 1620;
+}
+
+// 스위스 ④ 결승 구간: 알프스 결승봉 + 치즈 큐브·덩어리 + 5연속 회전 바퀴 + 여닫이 문 + 3갈래 출구 + 스위스 국기
 function secSwissFinale(y) {
-  // 알프스 산맥 (도안 하단 왼쪽) + 스위스 국기 (도안 하단 오른쪽) + 막판 늘어나는 치즈 큐브!
-  swAlpsPeak(210, y + 410, 146, 180, true);
-  swAlpsPeak(445, y + 430, 146, 185, true);
-  swParts.push({ k: 'cube', x: 330, y: y + 175, r: 42, topY: y + 10 });
-  swParts.push({ k: 'flag', x: 725, y: y + 320, w: 195, h: 145, label: '스위스 국기' });
-  // 5연속 '돌아감' 회전 바퀴 (도안 하단 중앙 5개 바퀴 그대로!)
-  swParts.push({ k: 'spinLabel', x: 450, y: y + 635, text: '돌아감 ↻' });
+  swAlpsPeak(210, y + 430, 146, 180);
+  swAlpsPeak(445, y + 450, 146, 185);
+  swParts.push({ k: 'cube', x: 330, y: y + 185, r: 44, topY: y + 15 });
+  swParts.push({ k: 'glob', x: 570, y: y + 250, r: 40 });
+  swParts.push({ k: 'flag', x: 735, y: y + 340, w: 190, h: 140 });
+  // 5연속 회전 바퀴 (도안 하단 중앙 5개 바퀴) + 양옆 막판 치즈 덩어리
+  swParts.push({ k: 'glob', x: 155, y: y + 595, r: 38 });
+  swParts.push({ k: 'glob', x: 745, y: y + 595, r: 38 });
   [194, 322, 450, 578, 706].forEach((x, i) => {
-    spinners.push(new Spinner(x, y + 735, 52, i % 2 ? -2.6 : 2.6, 2, 12));
-    swParts.push({ k: 'wheelRim', x, y: y + 735, r: 50 });
+    spinners.push(new Spinner(x, y + 765, 52, i % 2 ? -2.6 : 2.6, 2, 12));
+    swParts.push({ k: 'wheelRim', x, y: y + 765, r: 50 });
   });
-  // 왼쪽 출구 위 '돌아감' 원형 회전 문 (도안 왼쪽 아래)
-  spinners.push(new Spinner(155, y + 1055, 54, 2.5, 2, 12));
-  swParts.push({ k: 'wheelRim', x: 155, y: y + 1055, r: 50 });
-  // 중앙 여닫이 문 2개 (도안 하단 중앙 ↙↗ 화살표 문!)
-  swParts.push({ k: 'flap', px: 285, py: y + 1045, len: 84, side: 1, freq: 2.2 });
-  swParts.push({ k: 'flap', px: 615, py: y + 1045, len: 84, side: -1, freq: 2.2 });
-  // 3갈래 '끝' 출구 기둥 (왼쪽 끝 · 중앙 끝 · 오른쪽 끝)
-  walls.push(new Wall(275, y + 980, 275, y + 1355, 14));
-  walls.push(new Wall(625, y + 980, 625, y + 1355, 14));
-  swParts.push({ k: 'endSign', x: 160, y: y + 1410 });
-  swParts.push({ k: 'endSign', x: 450, y: y + 1410 });
-  swParts.push({ k: 'endSign', x: 740, y: y + 1410 });
-  return y + 1500;
+  // 왼쪽 출구 위 회전 바퀴 + 중앙 여닫이 문 2개 + 3갈래 출구
+  spinners.push(new Spinner(155, y + 1095, 54, 2.5, 2, 12));
+  swParts.push({ k: 'wheelRim', x: 155, y: y + 1095, r: 50 });
+  swParts.push({ k: 'cube', x: 450, y: y + 965, r: 38, topY: y + 830 });
+  swParts.push({ k: 'flap', px: 285, py: y + 1095, len: 84, side: 1, freq: 2.2 });
+  swParts.push({ k: 'flap', px: 615, py: y + 1095, len: 84, side: -1, freq: 2.2 });
+  walls.push(new Wall(275, y + 1020, 275, y + 1410, 14));
+  walls.push(new Wall(625, y + 1020, 625, y + 1410, 14));
+  return y + 1560;
 }
 
 function swRingSegs(p, t) {
@@ -4256,6 +4290,45 @@ function stepSwiss(r, sub) {
   if (r.swFastT > 0) r.swFastT = Math.max(0, r.swFastT - sub);
   if (r.swSlowT > 0) r.swSlowT = Math.max(0, r.swSlowT - sub);
   if (r.swFxCd > 0) r.swFxCd = Math.max(0, r.swFxCd - sub);
+  // 치즈 엘리베이터 탑승: 위→아래로 스윽 빠르게 내려간 뒤 아래쪽 두 갈래 길(안쪽 직선 / 바깥 곡선)로 분기!
+  if (r.swElev) {
+    const ev = r.swElev, p = ev.p;
+    if (ev.phase === 'drop') {
+      ev.t = Math.min(1, ev.t + sub / ev.dur);
+      const f = ev.t < 0.5 ? 2 * ev.t * ev.t : 1 - Math.pow(-2 * ev.t + 2, 2) / 2;
+      r.x = p.cx + ev.ox;
+      r.y = p.yTop + 26 + (p.yBot - p.yTop - 48) * f;
+      r.vx = r.vy = 0;
+      if (ev.t === 1) {
+        if (ev.branch === 0) {
+          // 안쪽 직선 갈래로 바로 진입
+          r.swElev = null;
+          r.x = p.cx - p.side * 36;
+          r.y = p.yBot - 6;
+          r.vx = -p.side * 340;
+          r.vy = 210;
+          burstParticles(r.x, r.y, '#fde047', 6);
+        } else {
+          // 바깥쪽 곡선 갈래로 이어서 통과
+          ev.phase = 'loop';
+          ev.t = 0;
+          ev.pts = [[r.x, r.y], ...p.loopPts];
+        }
+      }
+      return true;
+    } else {
+      ev.t = Math.min(1, ev.t + sub / 0.44);
+      const [x, y, dx, dy] = krAlong(ev.pts, ev.t);
+      r.x = x; r.y = y; r.vx = r.vy = 0;
+      if (ev.t === 1) {
+        r.swElev = null;
+        r.vx = dx * 520;
+        r.vy = Math.max(180, dy * 520);
+        burstParticles(r.x, r.y, '#fde047', 6);
+      }
+      return true;
+    }
+  }
   // 쭈욱 늘어나는 치즈 줄 물리: 끈적하게 잡아당기다가 한계까지 늘어나면 뚝! 끊어짐
   if (r.swTether) {
     const th = r.swTether;
@@ -4263,10 +4336,10 @@ function stepSwiss(r, sub) {
     const dx = th.ax - r.x, dy = th.ay - r.y;
     const d = Math.hypot(dx, dy) || 1;
     // 끈적한 치즈 점성 감속 + 탄성 잡아당김 (중력보다 약해 쭈욱 늘어나다 결국 끊어짐)
-    r.vx *= 1 - 2.35 * sub;
-    r.vy *= 1 - 2.15 * sub;
+    r.vx *= 1 - 1.95 * sub;
+    r.vy *= 1 - 1.85 * sub;
     if (d > 24) {
-      const pull = Math.min(820, (d - 24) * 5.2);
+      const pull = Math.min(680, (d - 24) * 4.8);
       r.vx += (dx / d) * pull * sub;
       r.vy += (dy / d) * pull * sub;
     }
@@ -4307,25 +4380,39 @@ function stepSwiss(r, sub) {
           spawnFloatText(r.x, r.y - 26, '퐁듀 포크 빨라짐! 🍴', '#ca8a04');
         }
       }
-    } else if (p.k === 'cube') {
-      if (!r.swTether && !r.swSeen?.has(p) && Math.hypot(r.x - p.x, r.y - p.y) < p.r + r.r + 14) {
+    } else if (p.k === 'cube' || p.k === 'glob') {
+      if (!r.swTether && !r.swSeen?.has(p) && Math.hypot(r.x - p.x, r.y - p.y) < p.r + r.r + 12) {
         (r.swSeen ||= new Set()).add(p);
         r.swFastT = 0;
-        r.vx *= 0.48; r.vy *= 0.48;
-        r.swTether = { ax: p.x, ay: p.y + 10, p, t: 0, maxT: 1.75, maxLen: 205 };
+        r.vx *= 0.56; r.vy *= 0.56;
+        r.swTether = { ax: p.x, ay: p.y + (p.k === 'cube' ? 10 : 4), p, t: 0, maxT: 1.2, maxLen: 175 };
         playFondueSlow();
-        burstParticles(p.x, p.y + 12, '#fde047', 10);
+        burstParticles(p.x, p.y + 10, '#fde047', 10);
         spawnFloatText(r.x, r.y - 28, '치즈 쭈욱~ 🧀', '#b45309');
       }
-    } else if (p.k === 'cheese') {
+    } else if (p.k === 'cheesePool') {
       if (r.x > p.x && r.x < p.x + p.w && r.y > p.y && r.y < p.y + p.h) {
-        r.vy += 1750 * sub;
-        r.vx *= 1 - 2.0 * sub;
-        if (r.swFxCd <= 0 && Math.random() < 0.08) {
-          r.swFxCd = 0.35;
-          burstParticles(r.x, r.y, '#facc15', 5);
-          spawnFloatText(r.x, r.y - 22, '치즈 급강하! ↓', '#b45309');
+        const fastCut = r.swFastT > 0 ? 0.35 : 1.0;
+        r.vy -= GRAVITY * 0.36 * fastCut * sub;
+        r.vx *= 1 - 1.35 * fastCut * sub;
+        r.vy *= 1 - 1.35 * fastCut * sub;
+        if (r.swFxCd <= 0 && Math.random() < 0.04) {
+          r.swFxCd = 0.45;
+          burstParticles(r.x, r.y - 6, '#fde047', 4);
         }
+      }
+    } else if (p.k === 'elev') {
+      if (!r.swSeen?.has(p) && r.x > p.xL - 4 && r.x < p.xR + 4 && r.y > p.yTop - 25 && r.y < p.yBot - 65) {
+        (r.swSeen ||= new Set()).add(p);
+        r.swTether = null;
+        r.vx = r.vy = 0;
+        const ox = Math.max(-24, Math.min(24, r.x - p.cx));
+        const branch = (ox * p.side > 4) ? 1 : (ox * p.side < -4 ? 0 : (Math.random() < 0.5 ? 0 : 1));
+        const startF = Math.max(0, Math.min(0.8, (r.y - (p.yTop + 26)) / Math.max(1, p.yBot - p.yTop - 48)));
+        r.swElev = { p, phase: 'drop', t: startF, dur: 0.52, ox, branch };
+        playFondueFast();
+        burstParticles(p.cx, r.y, '#fde047', 8);
+        return true;
       }
     } else if (p.k === 'ring') {
       if (!solid) continue;
@@ -4360,6 +4447,9 @@ function swProbe(r) {
     if (p.k === 'bseg') collideSegment(r, p.x1, p.y1, p.x2, p.y2, p.t);
     else if (p.k === 'bump') collideCircle(r, p.x, p.y, p.r, false);
     else if (p.k === 'ring') collideCircle(r, p.bx, p.cy, p.rad, false);
+    else if (p.k === 'elev' && r.x > p.xL && r.x < p.xR && r.y > p.yTop - 10 && r.y < p.yTop + 80) {
+      r.x = p.innerX; r.y = p.innerY; r.vy = 260;
+    }
   }
 }
 
@@ -4375,71 +4465,81 @@ function drawSwissBack(c, mini = false) {
       const arm = Math.min(p.w, p.h) * 0.56, thick = arm * 0.34;
       c.fillRect(p.x - arm / 2, p.y - thick / 2, arm, thick);
       c.fillRect(p.x - thick / 2, p.y - arm / 2, thick, arm);
-      if (p.label && !mini) krText(c, p.label, p.x, p.y - p.h / 2 - 22, 22, '#991b1b', 900);
-    } else if (p.k === 'cheese') {
-      // 수직 치즈 퐁듀 급강하 통 + 하단 곡선 슈트 (녹은 치즈가 보글보글 흐르는 연출)
-      const g = c.createLinearGradient(p.x, p.y, p.x + p.w, p.y + p.h);
-      g.addColorStop(0, '#fef08aee'); g.addColorStop(0.55, '#facc15ee'); g.addColorStop(1, '#d97706ee');
-      c.fillStyle = g; c.strokeStyle = '#92400e'; c.lineWidth = 5;
-      krRound(c, p.x - 6, p.y, p.w + 12, p.h + 10, 22); c.fill(); c.stroke();
-      // 하단 곡선 치즈 슈트
-      c.strokeStyle = '#f59e0b'; c.lineWidth = mini ? 42 : 34;
-      c.beginPath();
-      c.moveTo(p.x + p.w / 2, p.y + p.h);
-      c.quadraticCurveTo(p.x + p.w / 2, p.outY - 10, p.outX, p.outY);
-      c.stroke();
+    } else if (p.k === 'cheesePool') {
+      // 보글보글 녹은 퐁듀 치즈 호수
+      const g = c.createLinearGradient(0, p.y, 0, p.y + p.h);
+      g.addColorStop(0, '#fde047cc'); g.addColorStop(0.55, '#facc15cc'); g.addColorStop(1, '#d97706cc');
+      c.fillStyle = g;
+      c.beginPath(); c.moveTo(p.x, p.y);
+      for (let x = p.x; x <= p.x + p.w; x += 28) c.lineTo(x, p.y + Math.sin(x * 0.03 + t * 2.1) * 7);
+      c.lineTo(p.x + p.w, p.y + p.h); c.lineTo(p.x, p.y + p.h); c.closePath(); c.fill();
       if (!mini) {
-        c.strokeStyle = '#fef08acc'; c.lineWidth = 10;
-        c.setLineDash([28, 22]); c.lineDashOffset = -t * 210;
-        c.stroke(); c.setLineDash([]); c.lineDashOffset = 0;
-        // 통 윗부분 넘쳐흐르는 녹은 치즈 방울
-        c.fillStyle = '#fde047'; c.strokeStyle = '#b45309'; c.lineWidth = 2.5;
-        for (let i = 0; i < 4; i++) {
-          const dx = p.x + 16 + i * 28;
-          const drip = 24 + Math.sin(t * 2.2 + i * 1.5) * 9;
-          c.beginPath();
-          c.moveTo(dx - 11, p.y + 8);
-          c.quadraticCurveTo(dx - 6, p.y + 8 + drip, dx, p.y + 8 + drip);
-          c.quadraticCurveTo(dx + 6, p.y + 8 + drip, dx + 11, p.y + 8);
-          c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = 'rgba(255,251,235,0.45)';
+        for (let i = 0; i < 12; i++) {
+          const bx = p.x + 55 + ((i * 73) % (p.w - 110));
+          const by = p.y + 45 + ((i * 67 + t * 22) % (p.h - 90));
+          const br = 7 + (i % 3) * 4 + Math.sin(t * 3 + i) * 2;
+          c.beginPath(); c.arc(bx, by, br, 0, Math.PI * 2); c.fill();
         }
-        // 통 안쪽 보글보글 녹은 치즈 기포
-        c.fillStyle = 'rgba(255,251,235,0.42)';
-        for (let i = 0; i < 6; i++) {
-          const bx = p.x + 22 + ((i * 37) % (p.w - 44));
-          const by = p.y + 95 + ((t * 90 + i * 82) % (p.h - 140));
-          c.beginPath(); c.arc(bx, by, 5 + (i % 3) * 3, 0, Math.PI * 2); c.fill();
-        }
-        // '↓ 열림' 입구 표시 + 치즈 라벨 + 움직이는 화살표
-        krText(c, '↓ 열림', p.x + p.w / 2 - p.side * 42, p.y - 72, 18, '#92400e', 900);
-        c.fillStyle = '#fffbeb'; c.strokeStyle = '#b45309'; c.lineWidth = 3;
-        krRound(c, p.x + 14, p.y + 38, p.w - 28, 42, 14); c.fill(); c.stroke();
-        krText(c, '치즈', p.x + p.w / 2, p.y + 60, 22, '#92400e', 900);
-        // 아래로 흐르는 화살표 2개
-        c.fillStyle = '#fffbebdd';
+      }
+    } else if (p.k === 'elev') {
+      // 치즈 엘리베이터 통로 + 아래쪽 두 갈래 길 (안쪽 직선 갈래 + 바깥 곡선 갈래)
+      // 1) 바깥쪽 곡선 갈래 길
+      c.save();
+      c.beginPath();
+      p.loopPts.forEach(([lx, ly], i) => i ? c.lineTo(lx, ly) : c.moveTo(lx, ly));
+      c.strokeStyle = '#b45309'; c.lineWidth = mini ? 44 : 38; c.stroke();
+      c.strokeStyle = '#fef08a'; c.lineWidth = mini ? 32 : 28; c.stroke();
+      // 2) 안쪽 직선 갈래 길
+      c.beginPath(); c.moveTo(p.cx - p.side * 12, p.yBot + 6); c.lineTo(p.innerX, p.innerY);
+      c.strokeStyle = '#b45309'; c.lineWidth = mini ? 42 : 34; c.stroke();
+      c.strokeStyle = '#fde047'; c.lineWidth = mini ? 30 : 24; c.stroke();
+      // 3) 엘리베이터 수직 통로 (반투명 유리관 + 양옆 가이드 레일)
+      const w = p.xR - p.xL, h = p.yBot - p.yTop;
+      const g = c.createLinearGradient(p.xL, p.yTop, p.xR, p.yTop);
+      g.addColorStop(0, '#fef9c3cc'); g.addColorStop(0.5, '#fffbebee'); g.addColorStop(1, '#fef08acc');
+      c.fillStyle = g; c.strokeStyle = '#92400e'; c.lineWidth = 4.5;
+      krRound(c, p.xL, p.yTop, w, h, 14); c.fill(); c.stroke();
+      if (!mini) {
+        // 엘리베이터 수직 가이드 레일 & 부드럽게 아래로 흐르는 화살표
+        c.strokeStyle = '#d9770655'; c.lineWidth = 3; c.setLineDash([10, 10]);
+        c.beginPath();
+        c.moveTo(p.xL + 12, p.yTop + 14); c.lineTo(p.xL + 12, p.yBot - 14);
+        c.moveTo(p.xR - 12, p.yTop + 14); c.lineTo(p.xR - 12, p.yBot - 14);
+        c.stroke(); c.setLineDash([]);
+        c.fillStyle = '#f59e0b88';
+        const span = Math.max(120, h - 130);
         for (let i = 0; i < 2; i++) {
-          const ay = p.y + 135 + ((t * 155 + i * 210) % 360);
-          const ax = p.x + p.w / 2;
+          const ay = p.yTop + 70 + ((t * 145 + i * (span / 2)) % span);
           c.beginPath();
-          c.moveTo(ax - 12, ay - 30); c.lineTo(ax + 12, ay - 30);
-          c.lineTo(ax + 12, ay + 12); c.lineTo(ax + 26, ay + 12);
-          c.lineTo(ax, ay + 42); c.lineTo(ax - 26, ay + 12); c.lineTo(ax - 12, ay + 12);
+          c.moveTo(p.cx - 10, ay - 20); c.lineTo(p.cx + 10, ay - 20);
+          c.lineTo(p.cx + 10, ay + 8); c.lineTo(p.cx + 22, ay + 8);
+          c.lineTo(p.cx, ay + 32); c.lineTo(p.cx - 22, ay + 8); c.lineTo(p.cx - 10, ay + 8);
           c.closePath(); c.fill();
         }
-        krText(c, '내려감(빠르게)', p.x + p.w / 2, p.y + p.h - 28, 16, '#78350f', 900);
+        // 아래쪽 치즈 받침(도착부)
+        c.fillStyle = '#fde04788'; c.strokeStyle = '#b4530966'; c.lineWidth = 2.5;
+        c.beginPath(); c.arc(p.cx, p.yBot - 22, 42, 0.1 * Math.PI, 0.9 * Math.PI); c.closePath(); c.fill(); c.stroke();
       }
+      // 4) 치즈 그릇 엘리베이터 카 (탑승 중이면 구슬 따라 스윽 내려감, 대기 시 위쪽에 둥실!)
+      const riders = mini ? [] : runners.filter(r => r.swElev?.p === p && r.swElev.phase === 'drop');
+      const carYs = riders.length
+        ? riders.map(r => r.y + 8)
+        : [p.yTop + 34 + Math.sin(t * 2.5) * 4];
+      for (const cy of carYs) {
+        c.fillStyle = '#facc15'; c.strokeStyle = '#92400e'; c.lineWidth = 3.5;
+        c.beginPath();
+        c.moveTo(p.cx - 46, cy - 8);
+        c.quadraticCurveTo(p.cx, cy + 36, p.cx + 46, cy - 8);
+        c.closePath(); c.fill(); c.stroke();
+        // 그릇 위 녹은 치즈 물결
+        c.fillStyle = '#fef08a';
+        c.beginPath(); c.ellipse(p.cx, cy - 8, 44, 10, 0, 0, Math.PI * 2); c.fill(); c.stroke();
+      }
+      c.restore();
     } else if (p.k === 'wheelRim') {
-      // 도안 하단 '돌아감' 바퀴 테두리 + 회전 화살표
       c.strokeStyle = '#64748b88'; c.lineWidth = 4;
       c.beginPath(); c.arc(p.x, p.y, p.r, 0, Math.PI * 2); c.stroke();
-    } else if (p.k === 'spinLabel') {
-      if (!mini) krText(c, p.text, p.x, p.y, 20, '#475569', 900);
-    } else if (p.k === 'endSign') {
-      if (!mini) {
-        c.fillStyle = '#dc2626';
-        krRound(c, p.x - 36, p.y - 20, 72, 40, 12); c.fill();
-        krText(c, '끝', p.x, p.y + 1, 22, '#ffffff', 900);
-      }
     }
   }
   c.restore();
@@ -4466,7 +4566,32 @@ function drawSwiss(c, mini = false) {
       c.lineTo(-6, -30); c.lineTo(-6, 0); c.lineTo(-15, 0); c.lineTo(-15, -30);
       c.closePath(); c.fill(); c.stroke();
       c.restore();
-      if (!mini) krText(c, '빨라짐!', p.x, p.y + p.r + 18, 19, '#ca8a04', 900);
+    } else if (p.k === 'glob') {
+      // 녹아내리는 쫀득한 스위스 치즈 덩어리 (닿으면 치즈 줄이 쭈욱 늘어남!)
+      c.save(); c.translate(p.x, p.y);
+      const pulse = 1 + Math.sin(t * 3.2 + p.x) * 0.05;
+      c.scale(pulse, pulse);
+      c.fillStyle = 'rgba(250,204,21,0.22)';
+      c.beginPath(); c.arc(0, 0, p.r + 10, 0, Math.PI * 2); c.fill();
+      // 아래로 주르륵 늘어진 녹은 치즈 실루엣
+      c.fillStyle = '#facc15'; c.strokeStyle = '#b45309'; c.lineWidth = 3;
+      c.beginPath();
+      c.arc(0, -4, p.r * 0.78, Math.PI * 0.95, Math.PI * 2.05);
+      const d1 = 16 + Math.sin(t * 2.8 + p.x) * 6;
+      const d2 = 22 + Math.cos(t * 2.4 + p.y) * 7;
+      c.quadraticCurveTo(p.r * 0.55, p.r * 0.4 + d1, p.r * 0.3, p.r * 0.5 + d1);
+      c.quadraticCurveTo(p.r * 0.12, p.r * 0.25, 0, p.r * 0.45 + d2);
+      c.quadraticCurveTo(-p.r * 0.16, p.r * 0.25, -p.r * 0.36, p.r * 0.45 + d1 * 0.8);
+      c.quadraticCurveTo(-p.r * 0.6, p.r * 0.3, -p.r * 0.76, 0);
+      c.closePath(); c.fill(); c.stroke();
+      // 치즈 광택 & 구멍
+      if (!mini) {
+        c.fillStyle = '#fef9c3';
+        c.beginPath(); c.ellipse(-p.r * 0.28, -p.r * 0.24, p.r * 0.22, p.r * 0.12, -0.4, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#ca8a04';
+        c.beginPath(); c.arc(p.r * 0.22, -p.r * 0.06, 4.5, 0, Math.PI * 2); c.arc(-p.r * 0.1, p.r * 0.14, 3.5, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
     } else if (p.k === 'cube') {
       // 꼬치에 꽂힌 3D 녹아내리는 스위스 치즈 큐브 ('쭈욱~ 느려짐')
       c.save();
@@ -4501,22 +4626,24 @@ function drawSwiss(c, mini = false) {
         }
       }
       c.restore();
-      if (!mini) krText(c, '치즈 쭈욱~ (느려짐)', p.x, p.y + p.r + 22, 18, '#b45309', 900);
     } else if (p.k === 'triArt') {
-      // '튕김' 역삼각형 범퍼
+      // 구멍 뚫린 스위스 에멘탈 치즈 조각 범퍼!
       const lx = p.cx - p.w / 2, rx = p.cx + p.w / 2, ty = p.cy - p.h / 2, by = p.cy + p.h / 2;
-      c.fillStyle = '#ef4444'; c.strokeStyle = '#991b1b'; c.lineWidth = 4;
+      c.fillStyle = '#facc15'; c.strokeStyle = '#b45309'; c.lineWidth = 4;
       c.beginPath(); c.moveTo(lx, ty); c.lineTo(rx, ty); c.lineTo(p.cx, by); c.closePath(); c.fill(); c.stroke();
-      if (!mini) krText(c, '튕김', p.cx, p.cy - 8, 19, '#ffffff', 900);
+      if (!mini) {
+        c.fillStyle = '#d97706';
+        for (const [hx, hy, hr] of [[-16, -12, 7], [14, -14, 6], [0, 6, 8], [-6, -22, 4.5]]) {
+          c.beginPath(); c.arc(p.cx + hx, p.cy + hy, hr, 0, Math.PI * 2); c.fill();
+        }
+      }
     } else if (p.k === 'alps') {
-      // 알프스 눈 덮인 산봉우리 (도안 하단 왼쪽 산맥 그대로!)
+      // 알프스 눈 덮인 산봉우리
       const lx = p.cx - p.w / 2, rx = p.cx + p.w / 2, ty = p.baseY - p.h;
-      // 산 몸통 (알프스 청회색 암벽)
       const g = c.createLinearGradient(0, ty, 0, p.baseY);
       g.addColorStop(0, '#64748b'); g.addColorStop(1, '#334155');
       c.fillStyle = g; c.strokeStyle = '#1e293b'; c.lineWidth = 4;
       c.beginPath(); c.moveTo(lx, p.baseY); c.lineTo(p.cx, ty); c.lineTo(rx, p.baseY); c.closePath(); c.fill(); c.stroke();
-      // 꼭대기 하얀 지그재그 만년설!
       const sy = ty + p.h * 0.42;
       const slx = p.cx - (p.w / 2) * 0.42, srx = p.cx + (p.w / 2) * 0.42;
       c.fillStyle = '#f8fafc'; c.strokeStyle = '#cbd5e1'; c.lineWidth = 2.5;
@@ -4528,16 +4655,14 @@ function drawSwiss(c, mini = false) {
       c.lineTo(p.cx - (p.cx - slx) * 0.5, sy - 14);
       c.lineTo(slx, sy);
       c.closePath(); c.fill(); c.stroke();
-      if (!mini && p.label) krText(c, '튕김!', p.cx, ty - 22, 18, '#0284c7', 900);
     } else if (p.k === 'ring') {
-      // 도안 중앙 오른쪽 '움직임' 시계 링/기어 (점 무늬 + 세그먼트 회전 + 좌우 왕복!)
+      // 스위스 시계 링/기어 (점 무늬 + 세그먼트 회전 + 좌우 왕복!)
       const st = swRingSegs(p, t);
       c.save(); c.translate(st.cx, st.cy); c.rotate(st.a0);
       c.strokeStyle = '#1e293b'; c.lineWidth = 24;
       c.beginPath(); c.arc(0, 0, p.rad - 10, 0, Math.PI * 2); c.stroke();
       c.strokeStyle = '#f8fafc'; c.lineWidth = 18;
       c.beginPath(); c.arc(0, 0, p.rad - 10, 0, Math.PI * 2); c.stroke();
-      // 시계 링 리벳 점 & 눈금
       c.fillStyle = '#ef4444';
       for (let i = 0; i < 8; i++) {
         const a = (i * Math.PI * 2) / 8;
@@ -4545,11 +4670,9 @@ function drawSwiss(c, mini = false) {
       }
       c.fillStyle = '#e2e8f0'; c.strokeStyle = '#475569'; c.lineWidth = 3;
       c.beginPath(); c.arc(0, 0, p.rad * 0.42, 0, Math.PI * 2); c.fill(); c.stroke();
-      // 스위스 시계 바늘
       c.strokeStyle = '#dc2626'; c.lineWidth = 3.5;
       c.beginPath(); c.moveTo(0, 0); c.lineTo(0, -p.rad * 0.3); c.moveTo(0, 0); c.lineTo(p.rad * 0.22, 0); c.stroke();
       c.restore();
-      if (!mini && p.showLabel) krText(c, '움직임 ↔', st.cx, st.cy - p.rad - 20, 18, '#334155', 900);
     } else if (p.k === 'flap') {
       // 도안 하단 중앙 여닫이 문 (↙↗)
       const s = swFlapSeg(p, t);
@@ -4871,7 +4994,7 @@ const MAPS = [
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#ffd6e0', bottom: '#fff3d6', deco: ['🌸','🍣','🎡','🍜','🍥'], cloud: true } },
   { id: 'st_swiss', name: '(학생) 스위스맵', group: 'country',
-    secs: ['st_swiss1', 'st_swiss2', 'st_swiss3', 'st_swiss4'],
+    secs: ['st_swiss1', 'st_swiss2', 'st_swiss3', 'st_swiss5', 'st_swiss4'],
     finish: 'open', noHoles: true, noPads: true, lightItems: true,
     bg: { top: '#bae6fd', bottom: '#fef9c3', deco: ['🏔️','🧀','❄️','☁️','🇨🇭'], cloud: true } },
   { id: 'st_mutella', name: '(학생) 무텔라', group: 'student',
@@ -5143,6 +5266,7 @@ function runSection(key, y, schoolName) {
     case 'st_swiss2': return secSwissAlps(y);
     case 'st_swiss3': return secSwissFondueRepeat(y);
     case 'st_swiss4': return secSwissFinale(y);
+    case 'st_swiss5': return secSwissCheesePot(y);
     case 'st_boxing1': return secBoxingRound1(y);
     case 'st_boxing2': return secBoxingIceSlide(y);
     case 'st_boxing3': return secBoxingPunchAlley(y);
@@ -6351,7 +6475,7 @@ function collideRect(r, b) {
 }
 
 function collideRunners(a, b) {
-  if (a.orbitRide || b.orbitRide || a.orbitWait || b.orbitWait || a.krRide || b.krRide || a.jpWheel || b.jpWheel) return;
+  if (a.orbitRide || b.orbitRide || a.orbitWait || b.orbitWait || a.krRide || b.krRide || a.jpWheel || b.jpWheel || a.swElev || b.swElev) return;
   let nx = b.x - a.x, ny = b.y - a.y;
   let dist = Math.hypot(nx, ny);
   const minDist = a.r + b.r;
@@ -7390,7 +7514,7 @@ function stepPhysics(dt) {
       if (finishedCount === runners.length) onAllFinished();
       continue;
     }
-    if (r.orbitWait || r.orbitRide || r.krRide || r.jpWheel) continue;
+    if (r.orbitWait || r.orbitRide || r.krRide || r.jpWheel || r.swElev) continue;
     if (gateOpen && Math.hypot(r.vx, r.vy) < 14) {
       r.stuckTime += dt;
       if (r.stuckTime > 0.9) {
