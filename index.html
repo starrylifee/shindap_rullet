@@ -2371,12 +2371,13 @@ function secLetters(y, text) {
   for (let i = 0; i < chars.length; i += 7) {
     const row = chars.slice(i, i + 7);
     const letterW = Math.min(118, (R - L - 50) / row.length);
-    const h=letterW*.90, piece=h/3;
+    const divisions=5, h=letterW*.90, piece=h/divisions;
     row.forEach((ch,i)=>{
       const cx=WORLD_W/2+(i-(row.length-1)/2)*letterW;
       letterLog.push({ch,cx,ty:yy});
-      for(let col=0;col<3;col++)for(let rowN=0;rowN<3;rowN++){
+      for(let col=0;col<divisions;col++)for(let rowN=0;rowN<divisions;rowN++){
         const tile=new LetterBlock(cx-h/2+col*piece,yy+rowN*piece,piece-1,piece-1,ch,1,COLOR_POOL[i%COLOR_POOL.length]);
+        tile.fragile=true;
         tile.glyph={cx,cy:yy+h/2,size:h*.82};
         letters.push(tile);
       }
@@ -6513,7 +6514,7 @@ function collideRect(r, b) {
     b.shake = 0.25;
     if (b.hp <= 0) {
       b.dead = true;
-      burstParticles(b.x + b.w / 2, b.y + b.h / 2, b.color, 7);
+      burstParticles(b.x + b.w / 2, b.y + b.h / 2, b.color, b.glyph ? 4 : 7);
       beepBounce(650);
     }
   }
@@ -7225,7 +7226,7 @@ function stepPhysics(dt) {
           }
         }
         for (const b of letters) {
-          if (Math.abs(r.y - b.y) > 160 || b.dead) continue;
+          if (b.dead || r.y+r.r<b.y || r.y-r.r>b.y+b.h || r.x+r.r<b.x || r.x-r.r>b.x+b.w) continue;
           collideRect(r, b);
         }
         for (const e of enemies) {
@@ -8347,7 +8348,7 @@ function drawMap() {
     ctx.roundRect(b.x, b.y, b.w, b.h, b.glyph ? 1 : 4);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = b.glyph ? .65 : 1.5;
     ctx.stroke();
     if(b.glyph){
       ctx.save();ctx.clip();ctx.textAlign='center';ctx.textBaseline='middle';
