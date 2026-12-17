@@ -542,6 +542,14 @@
     font-size: 13px; font-weight: 700; color: #9aa3b2; margin: 28px 0 12px; text-align: center;
     letter-spacing: 1px;
   }
+
+.tab-pane[data-pane=prefs]{overflow-y:auto;padding-right:.35em}
+.tab-pane[data-pane=prefs]>*{flex-shrink:0}
+#blockSamples,#blockTiles{display:flex;gap:.35em;flex-wrap:wrap;margin-top:.6em}
+#blockTiles:empty{display:none}
+#blockTiles span{display:grid;place-items:center;width:1.65em;height:1.65em;font-size:1.28em;font-weight:900;border-radius:.22em;color:#152036}
+#setupScreen #blockSamples button{padding:0 .65em;font-size:.86em;height:2.15em}
+#blockPlace button:disabled{opacity:.45;cursor:default}
 </style>
 <style>
 .apptteul-policies { display: flex; width: 100%; box-sizing: border-box; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 3px 12px; padding: 9px 2px; margin-top: 8px; font: inherit; font-size: 13px; line-height: 1.55; color: inherit; }
@@ -602,9 +610,13 @@
       <div class="tab-pane" data-pane="prefs">
         <label class="section-label" for="classInput">우리 반 이름</label>
         <input type="text" id="classInput" placeholder="예: 3학년 5반">
-        <label class="section-label" for="schoolInput">학교 영어 이름<span class="sub">깨기 블록용</span></label>
-        <input type="text" id="schoolInput" placeholder="예: SHINDAP" maxlength="12">
-        <div class="hint">맵에 알파벳 블록으로 나와요. 부딪히면 깨져요.</div>
+        <label class="section-label" for="schoolInput">장애물 글씨<span id="blockCount" class="sub"></span></label>
+        <input type="text" id="schoolInput" placeholder="최대 7자 · 예시 맵에 글자 블록 추가" autocomplete="off">
+        <div id="blockTiles" aria-hidden="true"></div>
+        <div id="blockSamples"><button type="button" class="opt-btn">우리반</button><button type="button" class="opt-btn">도전</button><button type="button" class="opt-btn">무지개</button><button type="button" class="opt-btn">태양계</button><button type="button" class="opt-btn">4학년2반</button></div>
+        <span class="section-label">장애물 위치</span>
+        <div class="seg" id="blockPlace"><button class="opt-btn" data-at="start">초반</button><button class="opt-btn" data-at="middle">중반</button><button class="opt-btn" data-at="end">후반</button></div>
+        <div class="hint">구슬이 닿으면 글자가 깨져요. 직접 만든 맵은 편집한 배치를 유지해요.</div>
         <span class="section-label">그림 스타일</span>
         <div class="seg">
           <button class="opt-btn theme-btn" data-theme="flat">플랫</button>
@@ -930,6 +942,22 @@ const THEMES = {
 function T() { return THEMES[theme] || THEMES.flat; }
 
 // ---------- 초기 상태 복원 ----------
+let blockPlace='start',blockEdited=false;
+function blockChars(v){
+ const chars=typeof Intl.Segmenter==='function'?Array.from(new Intl.Segmenter('ko',{granularity:'grapheme'}).segment(v.normalize('NFC')),x=>x.segment):[...v.normalize('NFC')];
+ return chars.filter(x=>x.trim()).slice(0,7);
+}
+function refreshBlocks(save){
+ const box=$('schoolInput'), chars=blockChars(box.value), word=chars.join('');
+ if(box.value!==word)box.value=word;
+ $('blockCount').textContent=chars.length+' / 7자';
+ $('blockTiles').replaceChildren(...chars.map((ch,i)=>{const t=document.createElement('span');t.style.background=COLOR_POOL[i];t.textContent=ch;return t}));
+ document.querySelectorAll('#blockPlace button').forEach(btn=>{
+  const on=btn.dataset.at===blockPlace;
+  btn.disabled=!word;btn.classList.toggle('active',on);btn.setAttribute('aria-pressed',String(on));
+ });
+ if(save){blockEdited=true;saveState({schoolName:word,blockPlace});renderMinimap()}
+}
 (function restore() {
   const s = loadState();
   if (s.names) nameInput.value = s.names;
@@ -952,7 +980,10 @@ function T() { return THEMES[theme] || THEMES.flat; }
   $('optTeams').checked = !!s.useTeams;
   $('optSeats').checked = !!s.useSeats;
   $('classInput').value = s.className || '';
-  $('schoolInput').value = (s.schoolName !== undefined) ? s.schoolName : 'SHINDAP';
+  blockEdited=!!s.blockPlace||!!(s.schoolName&&s.schoolName!=='SHINDAP');
+  blockPlace=['start','middle','end'].includes(s.blockPlace)?s.blockPlace:'start';
+  $('schoolInput').value=blockEdited?s.schoolName||'':'';
+  refreshBlocks(false);
   applyThemeClass();
   updateModeButtons(); updateThemeButtons(); updateSoundButton(); updateBgmButton();
   updateSubtitle(); updateCharsButtons(); updateWinnerCountLabel(); renderExcluded();
@@ -1087,9 +1118,11 @@ function renderCharGrid() {
 // ---------- 설정 이벤트 ----------
 nameInput.addEventListener('input', () => { saveState({ names: nameInput.value }); renderCharGrid(); });
 $('classInput').addEventListener('input', () => { saveState({ className: $('classInput').value }); updateSubtitle(); });
-$('schoolInput').addEventListener('input', () => {
-  $('schoolInput').value = $('schoolInput').value.toUpperCase().replace(/[^A-Z ]/g, '');
-  saveState({ schoolName: $('schoolInput').value });
+$('schoolInput').addEventListener('compositionend',()=>refreshBlocks(true));
+$('schoolInput').addEventListener('input',e=>{if(!e.isComposing)refreshBlocks(true)});
+document.querySelectorAll('#blockSamples button').forEach(btn=>btn.onclick=()=>{$('schoolInput').value=btn.textContent;refreshBlocks(true)});
+document.querySelectorAll('#blockPlace button').forEach(btn=>{
+ btn.onclick=()=>{blockPlace=btn.dataset.at;refreshBlocks(true)};
 });
 $('clearBtn').onclick = () => {
   if (confirm('참가자 이름을 모두 지울까요?')) {
@@ -2332,20 +2365,23 @@ function spawnPixelLetter(ch, cx, ty, cell) {
 }
 
 function secLetters(y, text) {
-  const chars = [...text.replace(/\s/g, '')];   // 한글 학교 이름도 지원
+  const chars = blockChars(text);   // 한글 학교 이름도 지원
   if (!chars.length) return secPegs(y, 3);
   let yy = y + 90;
   for (let i = 0; i < chars.length; i += 7) {
     const row = chars.slice(i, i + 7);
     const letterW = Math.min(118, (R - L - 50) / row.length);
-    const cell = letterW / 5.8;
-    const totalW = row.length * letterW;
-    // 줄마다 좌우 위치를 랜덤하게 → 글자가 여기저기서 나타난다
-    const free = Math.max(0, (R - L) - totalW - 50);
-    const startX = L + 25 + letterW / 2 + free * Math.random();
-    let h = 0;
-    row.forEach((ch, li) => { h = Math.max(h, spawnPixelLetter(ch, startX + li * letterW, yy, cell)); });
-    yy += h + 280;
+    const h=letterW*.90, piece=h/3;
+    row.forEach((ch,i)=>{
+      const cx=WORLD_W/2+(i-(row.length-1)/2)*letterW;
+      letterLog.push({ch,cx,ty:yy});
+      for(let col=0;col<3;col++)for(let rowN=0;rowN<3;rowN++){
+        const tile=new LetterBlock(cx-h/2+col*piece,yy+rowN*piece,piece-1,piece-1,ch,1,COLOR_POOL[i%COLOR_POOL.length]);
+        tile.glyph={cx,cy:yy+h/2,size:h*.82};
+        letters.push(tile);
+      }
+    });
+     yy += h + 280;
   }
   return yy + 40;
 }
@@ -5025,7 +5061,7 @@ const MAPS = [
     bg: { top: '#9fdcaa', bottom: '#e8f8d8', deco: ['🌲','🌳','🍄','🌼','🐿️'], cloud: true } },
   { id: 'windmill', name: '바람개비 왕국', group: 'play', secs: ['spinners', 'spinnersBig', 'pegs3', 'spinners', 'spinnersBig', 'spinners'], finish: 'center',
     bg: { top: '#c3b3f2', bottom: '#f2ebff', deco: ['🎡','🌷','🦋','🌀'], cloud: true } },
-  { id: 'letters',  name: '학교이름 깨기', group: 'school', secs: ['letters', 'names', 'letters', 'names', 'letters', 'names', 'letters'], finish: 'corner',
+  { id: 'letters',  name: '글자 깨기', group: 'school', secs: ['letters', 'names', 'letters', 'names', 'letters', 'names', 'letters'], finish: 'corner',
     bg: { top: '#2e6b50', bottom: '#47936f', deco: ['✏️','📚','🎒','🏫','📐'] } },
   { id: 'alien',    name: '외계인 침공', group: 'space', secs: ['pegs3', 'enemiesA', 'zigzag', 'enemiesA', 'pegs3', 'enemiesA', 'ramps'], finish: 'moving',
     bg: { top: '#0d0d33', bottom: '#31315e', deco: ['⭐','🪐','🛸','✨','🌟','🌙'] } },
@@ -5491,6 +5527,13 @@ function buildFinish(style, fy) {
   finishY = fy + 600;
 }
 
+function withWord(secs){
+ const list=secs==='shuffle'?shuffleSecs():secs;
+ if(!blockEdited)return list;
+ const course=list.filter(key=>key!=='letters');
+ if($('schoolInput').value.trim())course.splice(blockPlace==='end'?course.length:blockPlace==='middle'?Math.floor(course.length/2):0,0,'letters');
+ return course;
+}
 function buildMap(mapDef, previewOnly) {
   orbitCourses = []; krParts = []; jpParts = []; swParts = [];
   walls = []; pegs = []; spinners = []; letters = []; enemies = []; particles = []; items = []; holes = []; pads = []; traps = [];
@@ -5540,7 +5583,7 @@ function buildMap(mapDef, previewOnly) {
     const schoolName = $('schoolInput').value.trim();
     mapDef.chain.forEach(d => {
       const z0 = y;
-      const ss = d.secs === 'shuffle' ? shuffleSecs() : d.secs;
+      const ss = withWord(d.secs);
       ss.forEach(k => { y = runSection(k, y, schoolName); });
       bgZones.push({ y0: z0, y1: y, bg: d.bg || DEFAULT_BG });
       if (d.ocean) oceanZones.push({ y0: z0, y1: y });
@@ -5548,8 +5591,7 @@ function buildMap(mapDef, previewOnly) {
       if (d.space) spaceZones.push({ y0: z0, y1: y });
     });
   } else {
-    let secs = mapDef.secs;
-    if (secs === 'shuffle') secs = shuffleSecs();
+    const secs = withWord(mapDef.secs);
     const schoolName = $('schoolInput').value.trim();
     secs.forEach(k => { y = runSection(k, y, schoolName); });
   }
@@ -6238,7 +6280,12 @@ function renderMinimap() {
   }
   for (const b of letters) {
     mx.fillStyle = b.color;
-    mx.fillRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10);
+    if(!b.glyph){mx.fillRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10);continue}
+    if(b.x<b.glyph.cx && b.y<b.glyph.cy && b.x+b.w>b.glyph.cx && b.y+b.h>b.glyph.cy){
+      const {cx,cy,size}=b.glyph;
+      mx.save();mx.fillRect(cx-size*.61,cy-size*.61,size*1.22,size*1.22);
+      mx.fillStyle='#152036';mx.font='900 '+size+'px "Malgun Gothic",sans-serif';mx.textAlign='center';mx.textBaseline='middle';mx.fillText(b.ch,cx,cy);mx.restore();
+    }
   }
   mx.fillStyle = '#e53e3e';
   for (const e of enemies) {
@@ -8297,11 +8344,16 @@ function drawMap() {
   for (const b of letters) {
     ctx.fillStyle = b.color;
     ctx.beginPath();
-    ctx.roundRect(b.x, b.y, b.w, b.h, 4);
+    ctx.roundRect(b.x, b.y, b.w, b.h, b.glyph ? 1 : 4);
     ctx.fill();
     ctx.strokeStyle = 'rgba(0,0,0,0.18)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
+    if(b.glyph){
+      ctx.save();ctx.clip();ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='900 '+b.glyph.size+'px "Malgun Gothic",sans-serif';
+      ctx.fillStyle='#152036';ctx.fillText(b.ch,b.glyph.cx,b.glyph.cy);ctx.restore();
+    }
   }
   // 아이템
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
