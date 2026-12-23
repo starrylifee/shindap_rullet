@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 
 
 ROOT = Path(__file__).resolve().parents[1]
-MAPS = ["st_usa", "st_stocking", "st_snowride", "st_candy", "st_rewind"]
+MAPS = ["st_usa", "st_stocking", "st_snowride", "st_candy", "st_rewind", "st_philippines"]
 
 
 def serve_local(route):
@@ -27,7 +27,8 @@ def inspect_ui(page):
             names = page.locator(".m-name").all_text_contents()
             for key in MAPS:
                 title = page.evaluate("id => MAPS.find(m => m.id === id).name.slice(5)", key)
-                assert (title in names) == (tab != "나라별" or key == "st_usa"), (tab, key)
+                country = key in {"st_usa", "st_philippines"}
+                assert (title in names) == (tab != "나라별" or country), (tab, key)
             assert page.evaluate("""() => Array.from(document.querySelectorAll('.map-btn')).every(b => {
                 const r = b.getBoundingClientRect(), a = b.querySelector('.m-name').getBoundingClientRect();
                 return a.top >= r.top && a.bottom <= r.bottom + 1 && a.left >= r.left && a.right <= r.right + 1;
@@ -43,10 +44,14 @@ def inspect_ui(page):
         assert page.evaluate("""id => mapChoice === id && MAP_ICONS[id] && sketchParts.length > 0
             && $('miniMap').width > 0 && $('miniName').textContent.includes(currentMapName)
             && $('miniHint').textContent.length && $('miniWrap').scrollHeight <= $('miniWrap').clientHeight + 1""", key)
+        if key == "st_philippines":
+            assert page.locator(".map-btn.active .m-len i.on").count() == 3
+            assert "긴 코스" in page.locator("#miniName").inner_text()
         page.locator("#previewOriginalBtn").click()
         image = page.locator("#originalSketch")
         image.evaluate("el => el.decode()")
-        assert image.get_attribute("src") == f"originals/{key[3:]}.jpg"
+        ext = "png" if key == "st_philippines" else "jpg"
+        assert image.get_attribute("src") == f"originals/{key[3:]}.{ext}"
         assert image.evaluate("el => el.naturalWidth > 0 && el.naturalHeight > el.naturalWidth")
         page.locator("#originalZoom").click()
         assert page.locator("#originalPaper.zoom").is_visible()
@@ -217,13 +222,85 @@ MECHANICS = """() => {
   marble.x = pad.x; marble.y = pad.y;
   check(!stepSketch(marble, sub) && !marble.sketchHold, 'spent pad');
   map('st_rewind'); check(part('rewind').left === 3, 'new game resets');
+  const local = sketchParts.filter(p => p.k === 'backstep');
+  check(local.length === 3 && spinners.length === 5, 'rewind layout');
+  simT = .65;
+  for (const dial of local) {
+    const contact = {x: sketchX(dial, simT), y: dial.y};
+    const a = ball(contact), b = ball(contact);
+    for (const r of [a, b]) {
+      stepSketch(r, sub);
+      check(r.sketchHold?.kind === 'rewind', 'moving clock contact');
+      moveSketchRider(r, .5);
+      check(r.y === dial.toY && r.y < dial.y && r.y > part('startDial').y, 'short rewind');
+      r.x = contact.x; r.y = contact.y;
+      check(!stepSketch(r, sub) && !r.sketchHold, 'one short rewind per marble per clock');
+    }
+  }
+  const spring = part('spring'), rider = ball(spring);
+  stepSketch(rider, sub);
+  check(rider.vy < 0 && rider.vx < 0, 'spring launches toward center');
+  rider.vy = 240; stepSketch(rider, sub);
+  check(rider.vy === 240, 'spring does not trap the same rider');
   mapChain = ['st_swiss', 'st_rewind'];
   const relay = makeChainDef();
   check(!relay.noItems && relay.lightItems, 'keep light items in a student relay');
   buildMap(relay, true);
-  const rewound = ball(part('rewind'));
+  check(sketchParts.filter(p => p.k === 'backstep').every(p => p.toY > bgZones[1].y0),
+        'short rewinds stay in their map');
+  const moving = part('rewind');
+  const rewound = ball({x: sketchX(moving, simT), y: moving.y});
   stepSketch(rewound, sub); moveSketchRider(rewound, .69);
   check(rewound.y === part('startDial').y && rewound.y > bgZones[1].y0, 'rewind within its own map');
+  map('st_philippines');
+  check(finishY >= 8550 && mapLen.st_philippines === 3, 'long course');
+  check(!items.length && !holes.length && !pads.length, 'dedicated devices only');
+  const mangoes = sketchParts.filter(p => p.k === 'mango');
+  const sails = sketchParts.filter(p => p.k === 'parasail');
+  check(mangoes.length === 3 && sails.length === 2 && sails[0].blue && !sails[1].blue, 'fruit and sails');
+  const boat = part('ferry'), ice = pegs.find(p => p.sketch === 'haloHalo');
+  const flag = part('phFlag'), whale = part('whale');
+  check(boat.y < mangoes[0].y && mangoes[2].y < ice.y && ice.y < flag.y &&
+        flag.y < sails[0].y && sails[1].y < whale.y && whale.y < finishY, 'drawing order');
+  simT = .91;
+  const passenger = ball({x:sketchX(boat, simT) - 38, y:boat.y - 84});
+  stepSketch(passenger, sub);
+  check(passenger.vy < 0 && !passenger.sketchHold, 'moving ferry deflects marbles');
+  const fruit = ball(mangoes[0]); stepSketch(fruit, sub);
+  check(fruit.sketchBuff.scale < 1 && fruit.sketchBuff.kind === 'mango', 'mango slows');
+  for (let i = 0; i < 179; i++) tickSketch(DT);
+  check(fruit.sketchBuff.left > 0, 'slow lasts 3 seconds');
+  tickSketch(DT); stepSketch(fruit, sub);
+  check(!fruit.sketchBuff, 'same fruit does not retrigger');
+  for (const sail of sails) {
+    const flyer = ball({x:sketchX(sail, simT), y:sail.y});
+    stepSketch(flyer, sub);
+    check(flyer.sketchBuff.scale > 1 && flyer.sketchBuff.kind === 'parasail', 'sail boosts');
+    for (let i = 0; i < 299; i++) tickSketch(DT);
+    check(flyer.sketchBuff.left > 0, 'boost lasts 5 seconds');
+    tickSketch(DT); check(!flyer.sketchBuff, 'boost expires');
+  }
+  const arrivals = Array.from({length:6}, () => ball(whale));
+  for (const r of arrivals) stepSketch(r, sub);
+  check(!whale.left && !arrivals[5].sketchHold, 'five shared returns, then the whale dives');
+  for (const r of arrivals.slice(0,5)) {
+    moveSketchRider(r, .4);
+    check(!r.sketchHold && r.x === flag.x && r.y === flag.y && r.bestY === flag.y, 'flag landing');
+    check(!stepSketch(r, sub) && r.vy > 0, 'flag is scenery');
+  }
+  for (const dx of [-26, 0, 26]) {
+    const peg = ball({x:whale.x + dx, y:whale.y - RUNNER_R - 10});
+    stepSketch(peg, sub);
+    check(peg.vy < 0 && !peg.sketchHold, 'three connected pegs after dive');
+  }
+  map('st_philippines'); check(part('whale').left === 5, 'fresh whale on restart');
+  mapChain = ['st_usa', 'st_philippines', 'st_candy'];
+  blockEdited = true; blockPlace = 'middle'; $('schoolInput').value = '신답';
+  buildMap(makeChainDef(), true);
+  const returning = ball(part('whale'));
+  stepSketch(returning, sub); moveSketchRider(returning, .4);
+  check(returning.y === part('phFlag').y && returning.y > bgZones[1].y0 &&
+    returning.y < bgZones[1].y1, 'flag belongs to this relay leg after inserting letters');
   map('st_japan');
   const up = walls.find(w => w.jp?.art === 'noodle' && w.y2 < w.y1);
   const noodle = ball({ x: up.x1, y: up.y1 });
@@ -311,7 +388,8 @@ def main():
         for key in MAPS:
             times = [page.evaluate(RACE, [[key], size, seed, ""]) for size, seed in [(2, 9), (25, 2), (25, 93)]]
             print(key, times, flush=True)
-        for chain in [MAPS[:2] + MAPS[-1:], MAPS[2:], ["classic", "st_stocking", "st_candy"]]:
+        for chain in [["st_usa", "st_stocking", "st_rewind"], ["st_snowride", "st_candy", "st_rewind"],
+                      ["classic", "st_stocking", "st_candy"], ["st_usa", "st_philippines", "st_candy"]]:
             print(chain, page.evaluate(RACE, [chain, 25, 37, "신답"]), flush=True)
         relay = ["st_swiss", "st_candy", "st_japan"]
         print(relay, page.evaluate(RACE, [relay, 25, 691, "ABCDEFG"]), flush=True)

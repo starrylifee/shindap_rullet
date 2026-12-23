@@ -4884,6 +4884,80 @@ const SKETCH_SECTIONS = {
     return y + 1590;
   },
 
+  // 필리핀맵 ① 보라카이행 배 → 망고 세 덩이 → 할로할로 빙수
+  st_philippines1({ y, add, rail, row, spin }) {
+    add('ferry', 450, 231, 186, { amp: 119 });
+    rail('bamboo', L, 438, 367, 653, 34);
+    row('buoy', 525, [545, 710], 31);
+    row('pearl', 815, [185, 345], 29);
+    spin('paddle', 570, 998, 142, 1.65, 2, 28);
+    rail('wave', L, 1010, 317, 1185, 34);
+    row('buoy', 1384, [205], 38);
+    rail('bamboo', R, 1275, 368, 1548, 36);
+    return y + 1660;
+  },
+  st_philippines2({ y, add, rail, row, funnel }) {
+    add('mango', 238, 164, 107, { tilt: .4 });
+    row('pearl', 140, [475, 688], 34);
+    rail('bamboo', L, 330, 435, 552, 32);
+    add('mango', 672, 648, 125, { tilt: .24 });
+    row('buoy', 800, [198, 393], 37);
+    rail('bamboo', R, 860, 484, 1045, 32);
+    add('mango', 188, 1130, 78, { tilt: -.18 });
+    row('pearl', 1252, [460, 674], 32);
+    // 왼쪽과 오른쪽 물길이 합쳐지며 미리보기의 둘째 줄이 국기부터 시작한다.
+    rail('wave', L, 1340, 376, 1516, 34);
+    row('buoy', 1523, [623], 44, true);
+    row('pearl', 1701, [235, 460, 700], 31);
+    funnel('wave', 1856, 162, 196);
+    return y + 2100;
+  },
+  st_philippines3({ y, row, rail, spin }) {
+    row('haloHalo', 273, [450], 176);
+    row('ube', 545, [193, 707], 45, true);
+    row('pearl', 681, [350, 550], 32);
+    rail('bamboo', L, 776, 374, 949, 36);
+    rail('bamboo', R, 873, 610, 1006, 36);
+    spin('paddle', 450, 1245, 149, -1.86, 3, 25);
+    row('ube', 1400, [188, 712], 39);
+    row('pearl', 1535, [310, 590], 32);
+    return y + 1640;
+  },
+  // ② 국기는 배경 겸 귀환 지점. 글자 블록과 이어달리기를 반영한 실제 위치를 쓴다.
+  st_philippines4({ y, add, row, rail }) {
+    add('phFlag', 450, 235, 235);
+    row('buoy', 511, [450], 50);
+    row('pearl', 523, [194, 706], 30);
+    add('parasail', 266, 794, 63, { amp: 85, blue: true });
+    add('parasail', 638, 952, 54, { amp: 86 });
+    rail('wave', L, 1030, 380, 1224, 38);
+    rail('wave', R, 1190, 538, 1368, 38);
+    row('buoy', 1486, [190, 392, 710], 34);
+    return y + 1680;
+  },
+  st_philippines5({ y, row, rail, spin }) {
+    // 산호초 사이에서 두 물살이 갈라졌다 다시 만난다.
+    spin('paddle', 270, 172, 108, 2.06, 2, 27);
+    spin('paddle', 630, 172, 108, -2.06, 2, 27);
+    row('pearl', 441, [194, 450, 706], 34);
+    row('buoy', 639, [307, 593], 49, true);
+    rail('wave', R, 811, 443, 1056, 36);
+    row('pearl', 956, [188], 32);
+    rail('wave', L, 1168, 512, 1435, 36);
+    row('buoy', 1350, [713], 41);
+    return y + 1650;
+  },
+  st_philippines6({ y, row, add, funnel }) {
+    row('pearl', 34, [204, 417, 640], 32);
+    funnel('wave', 205, 193, 278);
+    const flag = sketchParts.findLast(p => p.k === 'phFlag');
+    add('whale', 450, 779, 186, { left: 5, flag });
+    row('buoy', 1123, [197, 450, 703], 37);
+    row('pearl', 1325, [310, 590], 37);
+    funnel('bamboo', 1470, 171, 192);
+    return y + 1750;
+  },
+
   // 지팡이 과자 · 세 명씩 나가는 양말 · 산타에게 가는 루돌프
   st_stocking1({ y, add, rail, row }) {
     add('mint', 252, 165, 62);
@@ -5031,50 +5105,69 @@ const SKETCH_SECTIONS = {
   },
 
   // 뒤로 가는 맵 • 첫 장과 둘째 장의 <<가 각각 세 번씩, 이 맵의 입구로 돌려보낸다.
-  st_rewind1({ y, rail, row, add }) {
+  st_rewind1({ y, rail, row, add, spin }) {
     add('startDial', 450, 72, 68);
+    spin('gear', 276, 198, 83, 2.45, 2, 20);
     rail('wood', R, 97, 572, 389, 32);
     rail('wood', L, 330, 464, 625, 39);
+    add('spring', 639, 569, 72);
+    row('gear', 712, [205], 41);
     rail('wood', R, 755, 573, 928, 34);
     row('gear', 1024, [185, 412], 30);
-    row('gear', 1210, [290, 620], 34);
+    row('gear', 1210, [193, 707], 37);
+    add('backstep', 450, 1210, 64, { amp: 139, toX: 305, toY: y + 711 });
     row('gear', 1396, [178, 453, 722], 28);
     return y + 1510;
   },
-  st_rewind2({ y, row, add, rail }) {
+  st_rewind2({ y, row, add, rail, spin }) {
     row('brass', 105, [185, 450, 715], 26);
+    add('spring', 149, 286, 65);
     row('brass', 286, [317, 583], 28);
+    add('spring', 751, 286, 65);
     row('brass', 466, [185, 450, 715], 26);
-    add('rewind', 400, 766, 88, { left: 3 });
+    row('gear', 670, [194, 706], 38);
+    add('rewind', 450, 766, 88, { left: 3, amp: 151 });
     rail('wood', R, 924, 510, 1092, 39);
+    add('spring', 263, 1006, 72);
     rail('wood', L, 1130, 381, 1304, 37);
-    row('gear', 1360, [530, 710], 40);
+    spin('gear', 629, 1342, 106, -2.4, 2, 22);
     return y + 1500;
   },
   st_rewind3({ y, row, add, rail, spin }) {
     spin('gear', 447, 283, 196, -1.84, 3, 27);
     row('brass', 66, [178, 722], 28);
+    add('backstep', 636, 546, 67, { amp: 112, toX: 358, toY: y + 14 });
     rail('wood', L, 632, 520, 879, 48);
     row('gear', 734, [705], 42);
-    add('rewind', 220, 1370, 84, { left: 3 });
+    row('gear', 948, [196], 42);
+    add('spring', 616, 1053, 73);
+    add('rewind', 220, 1370, 84, { left: 3, amp: 50 });
     rail('wood', R, 1075, 370, 1330, 47);
     return y + 1470;
   },
-  st_rewind4({ y, row, rail, spin }) {
+  st_rewind4({ y, row, rail, spin, add }) {
     rail('wood', L, 52, 552, 398, 54);
     row('gear', 203, [707], 43);
-    spin('gear', 278, 572, 107, 1.7, 2, 22);
-    row('brass', 632, [530, 719], 31);
-    row('gear', 869, [208, 450, 692], 58, true);
-    row('gear', 1109, [308, 592], 60, true);
-    rail('wood', L, 1301, 333, 1454, 35);
-    rail('wood', R, 1301, 567, 1454, 35);
-    return y + 1580;
+    add('spring', 705, 422, 70);
+    spin('gear', 275, 592, 101, 2.3, 2, 22);
+    spin('gear', 625, 660, 101, -2.3, 2, 22);
+    row('gear', 926, [208, 450, 692], 58, true);
+    row('gear', 1166, [308, 592], 60, true);
+    row('brass', 1368, [185, 715], 32);
+    add('backstep', 450, 1430, 71, { amp: 155, toX: 450, toY: y + 543 });
+    rail('wood', L, 1570, 333, 1723, 35);
+    rail('wood', R, 1570, 567, 1723, 35);
+    return y + 1850;
   }
 };
 
 // 그린 위치와 충돌 판정에 같은 시계를 쓴다. 원작 보기 중엔 멈춘다.
 function sketchX(p, t) {
+  if (p.k === 'ferry') return p.x - p.amp * Math.sin(1.4 * t);
+  if (p.k === 'parasail') return p.x + p.amp * Math.sin(t * 1.7) * (p.blue ? 1 : -1);
+  if (p.k === 'rewind' || p.k === 'backstep') {
+    return p.x + p.amp * Math.sin(t * (p.k === 'rewind' ? 1.87 : -2.43));
+  }
   return p.amp ? p.x + p.amp * Math.sin(t * (p.k === 'cloud' ? .85 : 1.65) + p.y * .01) : p.x;
 }
 function sugarOpen(t) { return t % 3 >= 2; }
@@ -5249,18 +5342,64 @@ function sketchWallHit(r, w, sub) {
   }
 }
 
-// 한 번 발동하는 장치는 구슬마다 따로 기록한다. 되감기 횟수만 전체가 공유한다.
+// 배의 선실과 뱃머리, 선체가 함께 이동한다. 옆면에 닿으면 배의 속도도 전달한다.
+function collideFerry(r, p, x) {
+  const y = p.y, vx = -1.4 * p.amp * Math.cos(1.4 * simT);
+  const cabin = collideSegment(r, x - 38, y - 26, x + 124, y - 48, 89, vx);
+  const bow = collideSegment(r, x - 158, y + 9, x - 46, y - 26, 43, vx);
+  const hull = collideSegment(r, x - 155, y + 13, x + 151, y + 31, 50, vx);
+  if ((cabin || bow || hull) && simT - p.flash > .48) sketchFx(p, '', '#f0fdff', [392, 523], 6);
+}
+
+// 위에서 내려다본 고래. 그림과 같은 각도로 되돌려 몸통·지느러미·꼬리를 판정한다.
+const WHALE_TILT = -.68;
+function touchesWhale(dx, dy, r) {
+  const cos = Math.cos(WHALE_TILT), sin = Math.sin(WHALE_TILT);
+  const x = dx * cos + dy * sin, y = dy * cos - dx * sin;
+  return (x / (74 + r)) ** 2 + ((y - 31) / (139 + r)) ** 2 < 1 ||
+    (x / (116 + r)) ** 2 + ((y - 81) / (26 + r)) ** 2 < 1 ||
+    (Math.abs(x) < 23 + r && y < -65 && y > -148 - r) ||
+    (x / (88 + r)) ** 2 + ((y + 149) / (31 + r)) ** 2 < 1;
+}
+
+// 한 번 발동하는 장치는 구슬마다 따로 기록한다. 큰 시계·고래의 남은 횟수는 모두가 공유한다.
 function stepSketch(r, sub) {
   if (r.sketchHold) { moveSketchRider(r, sub); return true; }
   if (r.ghostT > 0 || r.stunT > 0 || r.bittenBy || r.ufoBy) return false;
   for (const p of sketchParts) {
     const dy = r.y - p.y;
-    if (Math.abs(dy) > p.r + 185 || p.seen?.has(r) || p.k === 'startDial' || p.left === 0) continue;
+    if (Math.abs(dy) > p.r + 185 || p.seen?.has(r) || p.k === 'startDial' || p.k === 'phFlag') continue;
+    if (p.left === 0) {
+      // 고래가 잠수한 자리에는 지름 26인 기둥 세 개가 붙어 남는다.
+      if (p.k === 'whale' && collideSegment(r, p.x - 26, p.y, p.x + 26, p.y, 26)) {
+        r.vx += r.x < p.x ? -18 : 18;
+      }
+      continue;
+    }
     const x = sketchX(p, simT), y = p.y;
     const dx = r.x - x, rad = p.r + r.r;
     const dir = dx < 0 ? -1 : 1;
     let hit;
     switch (p.k) {
+      case 'ferry':
+        collideFerry(r, p, x);
+        continue;
+      case 'mango': {
+        const cos = Math.cos(p.tilt), sin = Math.sin(p.tilt);
+        hit = ((dx * cos + dy * sin) / rad) ** 2 +
+              ((dy * cos - dx * sin) / (p.r * .53 + r.r)) ** 2 < 1;
+        break;
+      }
+      case 'parasail':
+        hit = (dx / rad) ** 2 + (dy / (p.r * .52 + r.r)) ** 2 < 1 ||
+          (Math.abs(dx) < .41 * p.r + r.r && dy > 0 && dy < 1.55 * p.r + r.r);
+        break;
+      case 'whale':
+        hit = touchesWhale(dx, dy, r.r);
+        break;
+      case 'spring':
+        hit = r.vy > 0 && Math.abs(dx) < rad && dy >= -r.r - 12 && dy < 20;
+        break;
       case 'stocking':
         hit = Math.abs(dx) < 102 + r.r && dy > -r.r - 16 && dy < 55 && r.vy > 0;
         break;
@@ -5299,11 +5438,31 @@ function stepSketch(r, sub) {
       default: hit = dx * dx + dy * dy < rad * rad;
     }
     if (!hit) continue;
-    if (p.k !== 'rewind' && p.k !== 'lolly') {
+    if (p.k !== 'rewind' && p.k !== 'whale' && p.k !== 'lolly') {
       if (!p.seen) p.seen = new WeakSet();
       p.seen.add(r);
     }
     switch (p.k) {
+      case 'mango':
+        sketchBuff(r, 'mango', 3, .6);
+        sketchFx(p, '망고에 찰싹! 3초 감속', '#ffe271', [494, 392, 294]);
+        break;
+      case 'parasail':
+        sketchBuff(r, 'parasail', 5, 1.4);
+        sketchFx(p, '바람 타고 5초 가속!', '#aaffec', [659, 784, 1047]);
+        break;
+      case 'whale': {
+        const flag = p.flag;
+        p.left--;
+        if (!p.left) p.dive = simT;
+        // 돌아온 구슬은 바람을 다시 탈 수 있다. 다른 구슬의 획득 기록은 그대로 둔다.
+        for (const sail of sketchParts) {
+          if (sail.k === 'parasail' && sail.y > flag.y && sail.y < p.y) sail.seen?.delete(r);
+        }
+        sketchHold(r, p, 'rewind', .36, [[r.x, r.y], [flag.x, flag.y]], (Math.random() - .5) * 395, 294);
+        sketchFx(p, p.left ? '국기로 돌아가요!' : '고래가 잠수했어요!', '#dcffff', [880, 659, 523, 392], 19);
+        break;
+      }
       case 'flag':
         r.vx = dir * 423; r.vy = -558;
         sketchFx(p, '띠용!', '#fff58c', [392, 659, 880]);
@@ -5397,6 +5556,17 @@ function stepSketch(r, sub) {
       case 'lolly':
         sketchLolly(r, p);
         break;
+      case 'spring':
+        r.vx = (x > 450 ? -1 : 1) * 419 + .12 * r.vx;
+        r.vy = -935;
+        sketchFx(p, '튕겨 올라!', '#fff5ad', [294, 587, 1175]);
+        break;
+      case 'backstep':
+        // 작은 시계는 구슬마다 한 번만 작동한다. 착지는 같은 구간 안의 빈 곳으로 고정한다.
+        sketchHold(r, p, 'rewind', .48, [[r.x, r.y], [x, y], [p.toX, p.toY]],
+          (Math.random() - .5) * 360, 225);
+        sketchFx(p, '한 칸 뒤로!', '#f0d5ff', [740, 554, 370], 12);
+        break;
       case 'rewind': {
         p.left--;
         // 이어달리기에서는 앞 맵까지 되돌아가지 않는다. 글자 삽입 후의 실제 입구를 찾는다.
@@ -5461,8 +5631,72 @@ function sketchBrush(c) {
   return { c, ink, milk, gold, red, mint, path, dot, box, line, star, face };
 }
 
+// 보라카이 해변을 지나 바닷속으로 들어간다. 먼 섬과 물고기는 코스 가장자리에서만 보인다.
+function drawPhilippineSea(b, top, bottom, t, span) {
+  const { c, dot, line, path, star } = b;
+  for (let i = Math.floor(top / 790); i * 790 < bottom; i++) {
+    c.save(); c.translate(0, i * 790);
+    if (i % 2) { c.translate(900, 0); c.scale(-1, 1); }
+    const reef = i * 790 > span * .57;
+    const shift = 8 * Math.sin(t * 1.6 + i);
+    if (reef) {
+      // 깊은 물 가장자리의 산호초
+      c.save(); c.translate(56, 473 + 88 * Math.cos(i * 12));
+      dot(-21, 38, 162, '#155e8a40', null, 0, 96);
+      dot(-17, 24, 153, '#59d8d452', null, 0, 78);
+      c.rotate(.05 * Math.cos(t + i));
+      const twig = 'M0 35Q29-4 23-66T47-148M26-44Q79-51 89-109M32-119Q5-125 6-168M66-64Q115-58 128-79';
+      path(twig, null, '#2b76965c', 23);
+      path(twig, null, i % 2 ? '#ffd0b5a0' : '#a2ffda97', 15);
+      path('M8 55Q46-7 111-12Q65 24 8 55M14 57Q84 1 135 41Z', '#2183938a');
+      c.restore();
+    } else {
+      c.save(); c.translate(12, 373 + 87 * Math.cos(7 * i));
+      const island = 'M-38-156Q70-154 92-80Q100-32 154-6Q208 33 158 91Q123 135 37 129L-38 114Z';
+      path(island, null, '#62e1d883', 69 + shift);
+      path(island, '#ffe7ae', '#ffffe7b0', 20 + shift);
+      path('M-10-136Q59-117 72-52T120 23Q117 72 21 85Z', '#facf87');
+      for (let k = 0; k < 2; k++) {
+        c.save();
+        c.translate(47 + 40 * k, 52 + 18 * k); c.rotate((k ? .67 : .24) + .03 * shift / 8);
+        c.scale(k ? .67 : 1, k ? .67 : 1);
+        path('M-7 0Q18-88-9-141L0-147Q32-92 6 3Z', '#b68454');
+        c.translate(-6, -137);
+        for (let j = 0; j < 6; j++) {
+          c.rotate(Math.PI / 3);
+          path('M-2 3Q28-37 83 3L56-1L59 7L39 0L39 7L23 3L25 9Z', j % 2 ? '#3db292' : '#279e8a');
+        }
+        dot(0, 0, 11, '#98ce74');
+        c.restore();
+      }
+      star(127, 61, 15, '#ff9965');
+      dot(148, 45, 5, '#fff8de'); dot(143, 31, 3, '#fff8de');
+      c.restore();
+    }
+    // 물결과 물고기도 원작을 보는 동안 멈춘다.
+    for (let j = 0; j < 23; j++) {
+      const a = j * 7.3 + t * 1.6 + i;
+      const x = 86 + (j * 367 + i * 79 + 710) % 710 + Math.sin(a) * 12;
+      const y = (j * 227 + 45) % 790;
+      if (j % 4 === 0) star(x, y, 9 + 5 * Math.cos(a), '#f5ffffaa', null, 0, 4);
+      else line(x, y, x + 25 + 17 * Math.cos(a), y, '#effffb57', 3 + j % 3);
+    }
+    c.save(); c.translate(710 + 34 * Math.sin(.71 * t + i), 365 + 132 * Math.sin(11 * i));
+    c.rotate(-.45);
+    for (let j = 0; j < 5; j++) {
+      c.save(); c.translate((j * 59) % 122, j * 38 + 5 * Math.sin(2 * t + j));
+      c.scale(.7 + .22 * (j % 3), .75);
+      path('M-31 0Q-9-22 15-4L32-15L28 0L32 15L15 4Q-9 22-31 0Z', '#12659339');
+      c.restore();
+    }
+    c.restore();
+    c.restore();
+  }
+}
+
 // 굵은 외곽선은 놀이 장치에만 쓰고 먼 배경은 낮은 대비로 그린다.
-function drawSketchScenery(b, style, top, bottom, t) {
+function drawSketchScenery(b, style, top, bottom, t, span) {
+  if (style === 'philippines') return drawPhilippineSea(b, top, bottom, t, span);
   const { c, dot, box, line, star, path } = b;
   const night = style === 'stocking', winter = night || style === 'snowride';
   c.save();
@@ -5635,6 +5869,41 @@ function drawSketchPeppermint(b, radius, angle, color) {
   path('M-37-6Q-35-22-20-31', null, '#fffe', 6);
   c.restore();
 }
+// 빙수 위 보라색 아이스크림과 코스에 굴러 나온 한 스쿱을 같은 모양으로 그린다.
+function drawUbe(b, x, y, r, dark) {
+  const { c, path, dot } = b;
+  c.save(); c.translate(x, y); c.scale(r / 50, r / 50);
+  dot(0, 0, 50, dark ? '#6840b6' : '#b54bba', '#3d285c', 5);
+  path('M-45-3C-36 17-23 7-13 20Q7 12 19 22Q39 18 46-5Q45 44 2 48Q-42 46-45-3Z', '#4a1c773f');
+  path('M-37-12Q-28-40 1-38M10-37L17-35', null, dark ? '#baa5ff' : '#ffa1e6', 8);
+  path('M-22 4q9-11 16-7M18 10q11 0 15-10M-16 32l10-3', null, '#fff5ff4a', 4);
+  c.restore();
+}
+function drawHaloHalo(b) {
+  const { c, path, dot, ink, milk } = b;
+  // 여섯 덩이를 삼각형으로 쌓고 유리그릇 안에 노란 과일과 초록 젤리를 담았다.
+  drawUbe(b, 0, -117, 56, false);
+  drawUbe(b, -54, -72, 59, false); drawUbe(b, 56, -70, 55, false);
+  drawUbe(b, -109, -24, 55, true); drawUbe(b, 0, -24, 62, false); drawUbe(b, 108, -22, 56, true);
+  const bowl = 'M-172-8Q-167 131-49 155Q0 169 49 155Q165 132 172-8Q0 20-172-8Z';
+  path(bowl, '#dbf9fd', ink, 8);
+  path('M-162 1Q-135 114-15 119Q119 125 163 1Q111 191-51 151Q-143 126-162 1Z', '#89dfef');
+  path('M-152 10Q-7 40 152 10Q0 90-152 10Z', '#fff8e0');
+  path('M-173-10Q0 17 173-10', null, '#25446a', 19);
+  path('M-173-10Q0 17 173-10', null, milk, 9);
+  for (const [x, y, r] of [[-129,26,11],[-101,39,13],[-117,59,8],[-85,66,11],[-94,89,8],[110,49,28],[70,99,19]]) {
+    dot(x, y, r, '#75d35d', '#267964', 4);
+    dot(x - .28*r, y - .3*r, r*.26, '#eaffac');
+  }
+  for (const [x, y] of [[-46, 24], [21, 48]]) {
+    c.save(); c.translate(x, y);
+    path('M-6 8C4 28-7 53-23 62Q-34 73-19 77C16 79 31 36 17 8Q2-8-6 8Z', '#ffbf25', '#865421', 5);
+    path('M4 12Q14 39-9 61', null, '#fff191', 7);
+    c.restore();
+  }
+  path('M-152 9Q-140 77-95 109', null, '#ffffffab', 10);
+}
+
 function drawSketchPeg(b, p, t) {
   const { c, dot, box, path, line, star, gold, ink, milk, red } = b;
   const r = p.r, a = t * .62 + p.x;
@@ -5645,13 +5914,32 @@ function drawSketchPeg(b, p, t) {
     star(r, -r - 16 * f, 11 * (1 - f), '#fffaab', null, 0, 4);
     c.scale(1 + .11 * (1 - f), 1 - .16 * (1 - f));
   }
-  dot(1, r * .24, r, '#22214630');
-  if (p.sketch === 'gear') drawSketchGear(b, r, a * (p.x % 3 ? 1 : -1));
+  dot(1, r * (p.sketch === 'haloHalo' ? .08 : .24), r, '#22214630');
+  if (p.sketch === 'haloHalo') drawHaloHalo(b);
+  else if (p.sketch === 'ube') drawUbe(b, 0, 0, r, p.x < 450);
+  else if (p.sketch === 'gear') drawSketchGear(b, r, a * (p.x % 3 ? 1 : -1));
   else if (p.sketch === 'flake') drawSketchFlake(b, r, a);
   else if (p.sketch === 'mint') drawSketchPeppermint(b, r, a, p.x % 2 ? '#14c396' : red);
   else {
     c.scale(r / 40, r / 40);
     switch (p.sketch) {
+      case 'pearl':
+        dot(0, 0, 40, '#77bcdc', '#16476b', 5);
+        dot(-3, -5, 34, '#dcf8ff');
+        dot(-3, -11, 27, '#fff9fa');
+        dot(12, 10, 14, '#ecdaf6'); dot(-14, -18, 10, '#fff');
+        star(-17, -17, 18, '#fff', null, 0, 4);
+        break;
+      case 'buoy':
+        c.rotate(a * .52);
+        dot(0, 0, 40, '#ff6541', ink, 5);
+        for (let i = 0; i < 4; i++) {
+          path('M-13-36Q0-41 13-36L6-15H-6Z', milk);
+          c.rotate(Math.PI / 2);
+        }
+        dot(0, 0, 16, '#2887ad', ink, 5);
+        path('M-31-7Q-27-23-13-29', null, '#ffffffb0', 5);
+        break;
       case 'coin':
         dot(0, 0, 40, gold, '#80482b', 5);
         dot(0, 0, 32, '#ffdd69', '#de8736', 4);
@@ -5733,6 +6021,28 @@ function drawSketchRail(b, w, t) {
     line(0, -h * .55, d, -h * .55, shine, width * .19);
   };
   switch (w.sketch) {
+    case 'bamboo':
+      bar('#593d39', '#edab4a', '#ffe7a1');
+      line(0, h * .58, d, h * .58, '#bd672d', 5);
+      for (let x = 19; x < d; x += 88) {
+        line(x - 4, -h, x - 4, h, '#904725', 6);
+        line(x, -h, x, h, '#fff0b2', 6);
+        line(x + 4, -h, x + 4, h, '#c16a31', 3);
+      }
+      for (const x of [1, d - 1]) {
+        box(x - 10, -h - 2, 20, width + 4, 6, '#298879', '#164461', 3);
+        line(x - 6, -h + 3, x + 6, h - 3, '#98eee0', 4);
+        line(x + 6, -h + 3, x - 6, h - 3, '#98eee0', 4);
+      }
+      break;
+    case 'wave':
+      bar('#113f6b', '#1377bc', '#42d7e7');
+      for (let x = 0; x < d - 33; x += 45) {
+        c.save(); c.translate(x, 2);
+        path('M-2 5Q8 5 14-6Q23-17 36-8Q23-9 25 0Q26 7 40 5Q20 19-2 5Z', '#eafffc');
+        c.restore();
+      }
+      break;
     case 'star': case 'diner': {
       const blue = w.sketch === 'star';
       bar(ink, blue ? '#3775bd' : '#ea4054', '#ffffff77');
@@ -5803,7 +6113,21 @@ function drawSketchRail(b, w, t) {
 function drawSketchSpinner(b, s, t) {
   const { c, dot, line, ink, mint, gold, star, red, milk } = b;
   c.save(); c.translate(s.cx, s.cy); c.rotate(s.angle);
-  if (s.sketch === 'cane') {
+  if (s.sketch === 'paddle') {
+    for (let i = 0; i < s.arms * 2; i++) {
+      const end = s.len;
+      line(0, 0, end, 0, ink, 18);
+      line(0, 0, end, 0, '#ffcd75', 9);
+      b.box(end * .47, -s.t/2, end * .53 + s.t/2, s.t, s.t/2, i % 2 ? '#f85d45' : '#2c95cd', ink, 5);
+      line(end * .62, -5, end, -5, '#fff9', 4);
+      line(end - 9, -s.t/2 + 2, end - 9, s.t/2 - 2, milk, 7);
+      c.rotate(Math.PI / s.arms);
+    }
+    dot(0, 0, 36, '#f18b31', ink, 5);
+    dot(0, -3, 29, gold, '#fff6b3', 4);
+    dot(0, -3, 11, '#a45932', '#8d4d1c', 4);
+    line(-4, -8, 5, 1, '#ffd89c', 3);
+  } else if (s.sketch === 'cane') {
     for (let i = 0; i < 3; i++) {
       sketchCane(b, s.len - 39, s.t, 34, i === 1 ? '#16bd94' : red);
       c.rotate(2 * Math.PI / 3);
@@ -5952,6 +6276,145 @@ function drawSketchUSA(b, p, t, hit) {
 }
 
 // 왼쪽을 보는 루돌프와 빈 좌석을 따로 그려 구슬이 실제로 좌석을 따라가도록 한다.
+// 필리핀맵. ① 파란 선체와 창 두 개가 있는 왼쪽 방향 배, 크기가 다른 망고 세 덩이.
+function drawFerry(b, t, hit) {
+  const { c, path, line, dot, box, ink, milk } = b;
+  const wake = Math.cos(1.4 * t) < 0 ? -1 : 1;
+  c.save(); c.scale(wake, 1);
+  for (let i = 0; i < 9; i++) {
+    const f = (t * 1.15 + i / 9) % 1;
+    dot(143 + 93 * f, 35 + 21 * Math.sin(i * 7 + f * 6), 24 * (1 - f), '#faffffac', null, 0, 13 * (1 - f));
+  }
+  c.restore();
+  dot(0, 54, 197, '#198bb043', null, 0, 25);
+  c.translate(0, 4 * hit);
+  // 원작처럼 뒤쪽에 안테나를 세우고 뱃머리에는 작은 빨간 삼각형을 단다.
+  line(120, -90, 120, -122, ink, 8);
+  box(113, -136, 14, 38, 7, '#3a9fe1', ink, 5);
+  path('M-109 9L-65-49Q-56-65-25-71L132-94Q158-98 163-66L172 27Z', '#fffdf2', ink, 7);
+  path('M-90 9L-54-39Q-63-7-32-3L164 7L168 24Z', '#b2dff3');
+  path('M-113 6L-82-26L-81 10Z', '#fa5d4b', ink, 5);
+  path('M-31-46L22-50L27-12L-46-20Z M71-57L113-61L118-17L74-20Z', '#4da8de', ink, 6);
+  path('M-19-44L0-46L-21-21L-39-23Z M85-56L103-58L82-23L77-23L76-38Z', '#a1f4ff');
+  path('M-187-11L178 13L166 54L-109 39Q-157 32-187-11Z', '#245cc1', ink, 7);
+  path('M-168 1L171 23L168 32L-153 12Z', '#70d5f4');
+  for (let i = 0; i < 3; i++) dot(78 + i * 32, 33 + i * 2, 6, milk, ink, 2);
+  path('M-180 33Q-145 56-98 49T-23 54T73 57T183 57', null, '#f5fff9', 8);
+  for (let i = 0; i < 4; i++) {
+    const f = (t * 2 + i * .27) % 1;
+    dot(-156 - 37 * f, 29 - 48 * Math.sin(f * Math.PI), 7 * (1 - f), milk);
+  }
+}
+function drawMango(b, p, hit) {
+  const { c, path, dot } = b;
+  const peel = '#804421', pulp = '#ffca1f';
+  c.rotate(p.tilt); c.scale(p.r / 100, p.r / 100);
+  dot(3, 19, 99, '#11607b30', null, 0, 43);
+  c.scale(1 + .06 * hit, 1 - .11 * hit);
+  path('M-93 7Q-109-41-62-49Q-45-53-32-36C-8-67 41-56 52-26Q88-35 100 14C78 42-40 68-93 7Z', '#ffdc35', peel, 5);
+  path('M-94 6C-91-33-38-23-14 4Q28-20 57 20Q69 36 55 48Q-32 68-94 6Z', '#f89c17', peel, 5);
+  path('M-85 4Q-59-22-16 12Q13-2 48 20Q-18 62-85 4Z', pulp);
+  path('M-82-23Q-73-38-58-36M-21-31Q-6-48 19-39M38-8Q60-23 75-8M-61-4Q-46-5-35 4', null, '#fff89a', 7);
+  dot(11, 15, 6, '#ffec74'); dot(28, 18, 3, '#ffec74');
+}
+
+// ② 국기는 충돌하지 않는 배경이다. 고래가 돌려보낸 구슬은 깃발 한가운데에 도착한다.
+function drawPhilippineFlag(b, t) {
+  const { c, path, box, dot, star } = b;
+  const yellow = '#ffca21';
+  c.save();
+  box(-240, -113, 480, 240, 9, '#23638b42');
+  c.beginPath(); c.roundRect(-235, -118, 470, 236, 6); c.clip();
+  box(-235, -118, 470, 119, 0, '#144da0');
+  box(-235, 0, 470, 118, 0, '#dc354c');
+  path('M-235-118L-31 0L-235 118Z', '#fffefa');
+  for (const [x, y] of [[-215, -84], [-215, 84], [-72, 0]]) star(x, y, 13, yellow);
+  c.save(); c.translate(-162, 0);
+  dot(0, 0, 26, yellow);
+  for (let i = 0; i < 8; i++) {
+    path('M-3-23L-5-44L0-49L5-44L3-23Z M-6-23L-11-39L-7-43L-4-23Z M6-23L11-39L7-43L4-23Z', yellow);
+    c.rotate(Math.PI/4);
+  }
+  c.restore();
+  const fold = 23 * Math.sin(t * 1.6);
+  const g = c.createLinearGradient(-264 + fold, -60, 261 + fold, 35);
+  for (let i = 0; i <= 6; i++) g.addColorStop(i / 6, i % 2 ? '#ffffff38' : '#07337522');
+  box(-235, -118, 470, 236, 0, g);
+  c.restore();
+}
+function drawParasail(b, p, t, hit) {
+  const { c, dot, path, line, ink, milk } = b;
+  const size = p.r / 60, main = p.blue ? '#3559cf' : '#ffbc19';
+  c.scale(size, size);
+  const swing = 8 * Math.sin(t * 2 + p.x);
+  for (const side of [-1, 1]) {
+    const x = side * 14 + swing;
+    line(side * 45, 6, x, 54, ink, 3);
+    line(side * 9, 8, x, 54, ink, 3);
+    c.save(); c.translate(x, 61);
+    path('M-4 14L-9 25L-4 30M4 14L9 24L6 29M-4 8L-12-3M4 8L11-3', null, ink, 4);
+    dot(0, 11, 7, p.blue ? '#ff7844' : '#18c79f', ink, 3, 10);
+    dot(0, -2, 8, '#ffd5ac', ink, 3);
+    path('M-8-3Q0-6 4-10L8-4Q7-14-2-11Q-9-10-8-3Z', ink);
+    c.restore();
+  }
+  line(-33 + swing, 51, 33 + swing, 51, ink, 4);
+  c.scale(1 + hit * .11, 1 - hit * .1);
+  path('M-60 12C-58-55 55-57 60 12Q55 29 36 17Q26 30 13 19Q0 33-13 19Q-27 30-36 17Q-54 29-60 12Z', main, ink, 5);
+  path('M-36 17Q-34-22-10-37Q-18-19-13 19Q-25 29-36 17Z M36 17Q34-22 10-37Q18-19 13 19Q25 29 36 17Z', p.blue ? '#86c9ff' : '#fff191', ink, 3);
+  path('M-49-3Q-39-27-8-30M3-30L10-29', null, '#fffeecb3', 5);
+  path('M-11-8L0 1L11-8M-11 3L0 12L11 3', null, milk, 4);
+}
+function drawBoracayWhale(b, p, t, hit) {
+  const { c, dot, path, line, ink, milk, gold } = b;
+  if (!p.left) {
+    // 잠수한 뒤 물결이 잦아들면 세 기둥만 남는다.
+    const fade = Math.max(0, 1 - (t - p.dive) / .83);
+    if (fade) {
+      c.save(); c.globalAlpha = fade;
+      for (const r of [202, 241]) dot(0, 0, r - 101 * fade, null, '#deffff', 8, r * .53 - 59 * fade);
+      c.restore();
+    }
+    line(-26, 0, 26, 0, ink, 31);
+    for (const x of [-26, 0, 26]) {
+      dot(x, 0, 12, '#d1fbff', ink, 3);
+      dot(x - 3, -4, 4, '#fff');
+    }
+    return;
+  }
+  c.save(); c.rotate(WHALE_TILT);
+  const deep = '#143f79';
+  dot(0, 14, 112, '#13609954', null, 0, 203);
+  const ring = (t * .68) % 1;
+  c.save(); c.globalAlpha = 1 - ring;
+  dot(0, 15, 120 + 28 * ring, null, '#bff6ff', 5, 195 + 25 * ring);
+  c.restore();
+  c.save(); c.translate(0, -111); c.rotate(.12 * Math.sin(t * 4) + .19 * hit);
+  path('M-19 22L-22-1C-43-5-81-7-89-49Q-91-91-30-65Q-6-54 0-37Q9-56 43-68Q91-84 87-40C82-8 37-2 20 1L19 22Z', '#3369ce', ink, 6);
+  path('M-73-51Q-63-66-30-48M34-50Q53-62 68-53', null, '#79cafa', 8);
+  c.restore();
+  path('M-51 54C-87 40-134 66-110 97Q-93 119-48 92M51 54C87 40 134 66 110 97Q93 119 48 92', '#3058b2', ink, 6);
+  path('M-20-119C-22-78-80-29-75 73C-74 137-48 169 0 169C48 169 74 137 75 73C80-29 22-78 20-119', '#3476da', ink, 7);
+  path('M5-87C10-29 62 38 38 122Q23 166-20 162Q73 175 72 69Q68-10 5-87Z', '#214baf');
+  path('M-8-75Q-51 5-51 56M-51 71L-49 81', null, '#77c9f7', 10);
+  path('M-48 129Q0 157 48 129', null, '#a4deff', 5);
+  for (const side of [-1, 1]) {
+    dot(side * 56, 105, 8, deep, milk, 3);
+    dot(side * 56 - 2, 103, 2, milk);
+    dot(side * 40, 114, 7, '#eea4bb', null, 0, 4);
+  }
+  path('M-10 65Q0 55 10 65', null, deep, 5);
+  c.restore();
+  // 다섯 칸으로 모두가 공유하는 남은 횟수를 보여 준다.
+  c.translate(139, -105);
+  dot(0, 0, 39, deep, milk, 4);
+  for (let i = 0; i < 5; i++) {
+    const a = -Math.PI/2 + i * 2 * Math.PI / 5;
+    dot(30 * Math.cos(a), 30 * Math.sin(a), 4.5, i < p.left ? gold : '#6486a5');
+  }
+  c.font = '900 36px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  c.fillStyle = milk; c.fillText(p.left, 0, 2);
+}
 function drawSketchSleigh(b, dir, t, express) {
   const { c, dot, line, path, box, ink, milk, red, gold, mint, star } = b;
   c.save(); c.scale(-dir, 1); c.translate(0, 5 * Math.sin(t * 6));
@@ -6184,12 +6647,55 @@ function drawSketchSweets(b, p, t, hit) {
 }
 
 function drawSketchClock(b, p, t, hit) {
-  const { c, ink, gold, milk, dot, path, line } = b;
+  const { c, ink, gold, milk, dot, path, line, box } = b;
+  if (p.k === 'spring') {
+    // 판의 윗면이 충돌 높이. 구슬이 닿은 뒤 코일이 한 번 튀어 오른다.
+    const jump = -28 * hit * Math.sin((1 - hit) * Math.PI * 2);
+    c.scale(p.r / 72, 1);
+    box(-50, 48, 100, 17, 7, '#865336', ink, 5);
+    box(-38, 44, 76, 11, 5, gold, ink, 4);
+    c.save(); c.translate(0, jump); c.scale(1, (48 - jump) / 48);
+    const coil = 'M-26 48L25 40L-25 31L25 22L-25 13L23 5';
+    path(coil, null, ink, 13); path(coil, null, '#fff3a2', 6);
+    c.restore();
+    c.translate(0, jump);
+    box(-72, -13, 144, 28, 12, '#da4934', ink, 5);
+    line(-60, -6, 60, -6, '#ffbb66', 6);
+    for (const x of [-54, 54]) dot(x, 3, 5, gold, ink, 2);
+    c.translate(0, 3 * Math.sin(t * 7));
+    const up = 'M-21-25L0-38L21-25M-21-44L0-57L21-44';
+    path(up, null, '#793529', 12); path(up, null, '#fff4a0', 6);
+    return;
+  }
   if (p.k === 'startDial') {
     c.globalAlpha = .52;
     dot(0, 0, 52, '#ffe8a0', '#ca773a', 5);
     path('M-18 17V-5L0-21L18-5V17H7V0H-7V17Z', '#a55836');
     path('M-30-5L0-31L30-5', null, '#a55836', 6);
+    return;
+  }
+  // 좌우 이동 범위를 홈과 리벳으로 표시한다. 배경에서만 움직이는 시계와 구분한다.
+  const offset = p.x - sketchX(p, t);
+  line(offset - p.amp, 0, offset + p.amp, 0, '#935329', 15);
+  line(offset - p.amp, -2, offset + p.amp, -2, '#512f30', 7);
+  for (const side of [-1, 1]) dot(offset + p.amp * side, 0, 10, gold, '#693628', 4);
+  if (p.k === 'backstep') {
+    const s = p.r / 64 * (1 + .13 * hit);
+    c.scale(s, s);
+    box(-12, -76, 24, 24, 6, '#eda849', ink, 5);
+    dot(0, 5, 63, '#7d498b', ink, 5);
+    dot(0, 0, 62, '#dba2ff', ink, 5);
+    dot(0, 0, 51, '#552e84', '#ffe4ff', 4);
+    c.save(); c.rotate(-t);
+    for (let i = 0; i < 12; i++) {
+      dot(0, -43, i % 3 ? 2 : 3.5, '#d7a9ff');
+      c.rotate(Math.PI / 6);
+    }
+    c.restore();
+    path('M-27-9A28 28 0 1 1-23 16', null, milk, 7);
+    path('M-39-16L-26 1L-8-14Z', gold, '#552e84', 2);
+    path('M0-16V0L12 8', null, '#ffcf47', 6);
+    dot(0, 0, 4, milk);
     return;
   }
   const n = p.left;
@@ -6218,6 +6724,7 @@ function drawSketchClock(b, p, t, hit) {
 // 좌우 테두리는 실제 바깥벽(L, R) 뒤에만 둔다.
 const SKETCH_TRIM = {
   usa:      ['#193563', '#2b5580', '#fffcdf', '#fb5d5f'],
+  philippines: ['#103958', '#176386', '#fff9db', '#ffcb55'],
   stocking: ['#0c233f', '#164460', '#ffe58b', '#6cebd2'],
   snowride: ['#26758c', '#4ba3b8', '#e6fbff', '#b6e7ed'],
   candy:    ['#502460', '#713678', '#ffd4f1', '#fe86b8'],
@@ -6275,7 +6782,7 @@ function drawSketchBackdrop(c, mini) {
     g.addColorStop(0, bg.top); g.addColorStop(1, bg.bottom);
     c.fillStyle = g; c.fillRect(-40, from, WORLD_W + 80, to - from);
     c.translate(0, y0);
-    drawSketchScenery(b, bg.sketch, from - y0, to - y0, t);
+    drawSketchScenery(b, bg.sketch, from - y0, to - y0, t, y1 - y0);
     drawSketchFrame(b, bg.sketch, from - y0, to - y0, t, mini);
     c.restore();
   });
@@ -6298,16 +6805,21 @@ function drawSketchBoard(c, mini) {
     if (s.sketch && s.cy + s.len + 55 > top && s.cy - s.len - 55 < bottom) drawSketchSpinner(b, s, t);
   }
   for (const p of sketchParts) {
-    if (p.left === 0 || p.y + 330 < top || p.y - 195 > bottom) continue;
+    if ((p.left === 0 && p.k !== 'whale') || p.y + 330 < top || p.y - 195 > bottom) continue;
     const hit = Math.max(0, 1 - (t - p.flash) * 3.8);
     c.save(); c.translate(sketchX(p, t), p.y);
     if (hit) b.dot(0, 0, p.r + (1 - hit) * 39, null, '#fffbba9c', 5 * hit);
     switch (p.k) {
+      case 'ferry': drawFerry(b, t, hit); break;
+      case 'mango': drawMango(b, p, hit); break;
+      case 'phFlag': drawPhilippineFlag(b, t); break;
+      case 'parasail': drawParasail(b, p, t, hit); break;
+      case 'whale': drawBoracayWhale(b, p, t, hit); break;
       case 'flag': case 'blaster': case 'burger': case 'fries': case 'magnet': case 'cola': case 'swim':
         drawSketchUSA(b, p, t, hit); break;
       case 'sugarDoor': case 'sweet': case 'slowCane': case 'lolly':
         drawSketchSweets(b, p, t, hit); break;
-      case 'startDial': case 'rewind':
+      case 'startDial': case 'rewind': case 'backstep': case 'spring':
         drawSketchClock(b, p, t, hit); break;
       default: drawSketchWinter(b, p, t, hit);
     }
@@ -6326,7 +6838,7 @@ function drawSketchEffect(c, r, radius) {
     c.restore();
   }
   if (h?.kind === 'warp' || h?.kind === 'rewind') {
-    const color = h.kind === 'warp' ? '#7dfefb' : '#ffe87c';
+    const color = h.kind === 'warp' || h.p.k === 'whale' ? '#7dfefb' : h.p.k === 'backstep' ? '#d5a5ff' : '#ffe87c';
     for (let i = 1; i < 6; i++) {
       const [x, y] = krAlong(h.pts, Math.max(0, 1 - h.left / h.time - i * .015));
       b.dot(x - r.x, y - r.y, radius * (1 - .14 * i), color);
@@ -6621,6 +7133,11 @@ const MAPS = [
     secs: ['st_usa1', 'st_usa2', 'st_usa3', 'st_usa4'],
     finish: 'open', noHoles: true, noPads: true, noItems: true,
     bg: { top: '#a6e5fc', bottom: '#ffe0ac', sketch: 'usa' } },
+  { id: 'st_philippines', name: '(학생) 필리핀맵', group: 'country',
+    hint: '망고는 3초 감속, 패러세일링은 5초 가속! 고래는 다섯 번만 국기로 돌려보내요.',
+    secs: ['st_philippines1', 'st_philippines2', 'st_philippines3', 'st_philippines4', 'st_philippines5', 'st_philippines6'],
+    finish: 'open', noHoles: true, noPads: true, noItems: true,
+    bg: { top: '#b5f6ed', bottom: '#409bd4', sketch: 'philippines' } },
   { id: 'st_stocking', name: '(학생) 루돌프의 선물 양말', group: 'student',
     hint: '양말에 구슬 세 개가 모이면 발끝으로 쏙 빠져나와요.',
     secs: ['st_stocking1', 'st_stocking2', 'st_stocking3', 'st_stocking4'],
@@ -6637,7 +7154,7 @@ const MAPS = [
     finish: 'open', noHoles: true, noPads: true, noItems: true,
     bg: { top: '#7354b6', bottom: '#ae7dd1', sketch: 'candy' } },
   { id: 'st_rewind', name: '(학생) 뒤로 가는 맵', group: 'student',
-    hint: '시계에 닿으면 처음으로 돌아가요. 시계마다 딱 세 번씩만 작동해요.',
+    hint: '큰 시계는 출발점으로, 보라 시계는 한 칸 뒤로! 용수철도 조심해요.',
     secs: ['st_rewind1', 'st_rewind2', 'st_rewind3', 'st_rewind4'],
     finish: 'open', noHoles: true, noPads: true, noItems: true,
     bg: { top: '#ffedba', bottom: '#edb67b', sketch: 'rewind' } },
@@ -6720,6 +7237,10 @@ const ICON_COLORS = {
   system: ['#8b93ff', '#c9ccff']   // 아무 맵이나 · 이어달리기
 };
 const MAP_ICONS = {
+  st_philippines: [['f', 'u', 'M9 26L16 14Q17 12 20 12H38L41 26ZM19 16L15 22H25V16ZM29 16V22H36L35 16Z'],
+                   ['f', 'm', 'M3 26H45L40 35H15Q7 34 3 26Z'],
+                   ['s', 'u', 'M6 40q4 3 9 0t9 0t9 0t9 0'],
+                   ['f', 'b', icDot(9, 9, 4.6)]],
   st_usa: [['s', 'u', 'M8 7v35'],
            ['f', 'm', 'M12 8C22 3 29 13 42 7v22c-12 6-20-4-30 1z'],
            ['s', 'b', 'M27 15q6 2 11 0M16 23c9-3 14 4 22 1'],
@@ -12367,6 +12888,7 @@ const originals = {
   st_japan: ['originals/japan.jpg'],
   st_swiss: ['originals/swiss.jpg'],
   st_usa: ['originals/usa.jpg'],
+  st_philippines: ['originals/philippines.png'],
   st_stocking: ['originals/stocking.jpg'],
   st_snowride: ['originals/snowride.jpg'],
   st_candy: ['originals/candy.jpg'],
