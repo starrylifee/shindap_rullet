@@ -199,11 +199,15 @@
   }
   .map-btn .m-icon { width: 2.7em; height: 2.7em; display: block; flex-shrink: 0; }
   .map-grid.grouped .m-icon { width: 3em; height: 3em; }
-  /* 학생 맵 추가 후에도 크롬북·전자칠판의 전체 탭에 일곱 줄을 표시한다. */
+  /* 크롬북에서도 전체 탭의 기본 타일 36개가 여섯 줄에 들어간다. */
   @media (min-width: 1181px) {
-    .map-grid:not(.grouped) { row-gap: 0.4em; grid-auto-rows: minmax(4.45em, 1fr); }
+    .map-grid:not(.grouped) {
+      grid-template-columns: repeat(auto-fill, minmax(7.75em, 1fr));
+      row-gap: 0.4em; grid-auto-rows: minmax(4.45em, 1fr);
+    }
     .map-grid:not(.grouped) .map-btn { padding: 0.17em 0.25em; gap: 0.13em; }
     .map-grid:not(.grouped) .m-icon { width: 2.45em; height: 2.45em; }
+    .map-grid:not(.grouped) .m-name { text-wrap: balance; line-height: 1.16; font-size: .95em; }
   }
   .map-btn:hover { background: rgba(255,255,255,0.06); }
   .map-btn.active { border-color: #5b6cff; background: rgba(91,108,255,0.16); color: #aab4ff; }
@@ -443,6 +447,26 @@
   #rankList { list-style: none; font-size: 21px; font-weight: 600; line-height: 1.75; color: #f2f4f8; }
   #rankList li:first-child { font-size: 26px; font-weight: 800; color: #ffd76a; }
   #rankList li.winner-line { font-weight: 800; color: #fbbf24; }
+  /* 세로 화면에서는 순위가 코스 위에 겹치지 않도록 맨 아래에서 가로로 넘긴다. */
+  @media (max-width: 960px) {
+    #rankPanel {
+      top: auto; left: 8px; right: 8px; bottom: 8px; padding: 7px 10px;
+      min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden;
+    }
+    #rankPanel h3 { margin: 0; font-size: 12px; flex: none; }
+    #rankList {
+      display: flex; align-items: center; gap: 13px; font-size: 14px;
+      min-width: 0; white-space: nowrap; overflow-x: auto; scrollbar-width: thin;
+    }
+    #rankList li:first-child { font-size: 16px; }
+    #topBar {
+      top: 8px; left: 8px; transform: none; max-width: calc(100vw - 106px);
+      gap: 5px; justify-content: flex-start;
+    }
+    #topBar .game-btn { font-size: 12px; padding: 7px 8px; }
+    #fsBtn { top: 8px; right: 8px; padding: 7px 9px; font-size: 12px; }
+    #mapLabel { max-width: 64vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
 
   /* ===== 당첨 발표 ===== */
   #winnerOverlay {
@@ -851,7 +875,12 @@
 #originalSelect { font:inherit; color:white; background:#292c47; border:0; padding:4px; border-radius:6px; }
 @media(max-width:600px) {
   #originalDialog button { padding:8px; }
-  #mapCaption { top:100px; z-index:11; }
+  #mapCaption { top:84px; z-index:11; }
+  #originalDialog footer { flex-wrap:wrap; justify-content:center; }
+}
+@media(max-width:360px) {
+  #topBar .game-btn { padding:7px 5px; }
+  #mapCaption { top:119px; }
 }
 #orbitGuide[open] { animation:guidePop .23s ease-out; }
 @keyframes guidePop { from { transform:scale(.76); opacity:0 } 75% { transform:scale(1.025) } }
@@ -4802,7 +4831,7 @@ function drawSwiss(c, mini = false) {
   c.restore();
 }
 
-// 학생 손그림 다섯 장. 위치는 각 구간의 시작점 기준으로 적는다.
+// 학생 손그림 코스. 위치는 각 구간의 시작점 기준으로 적는다.
 // 경사·기둥·회전축은 기존 엔진과 공유한다. 전용 장치만 별도로 관리한다.
 let sketchParts = [];
 function sketchSection(y) {
@@ -4810,6 +4839,12 @@ function sketchSection(y) {
     const p = { k, x, y: y + dy, r, flash: -10, ...options };
     sketchParts.push(p);
     return p;
+  };
+  // 여행 코스의 장치는 같은 좌표와 시계로 그림과 충돌을 계산한다.
+  const trip = (k, x, dy, r, options) => add(k, x, dy, r, { trip: TRAVEL_PARTS[k], ...options });
+  const word = (text, cx, dy, gap, colors) => {
+    [...text].forEach((ch, i) => trip('travelLetter', cx + (i - (text.length - 1) / 2) * gap, dy,
+      gap * .43, { ch, color: colors[i % colors.length], word: text }));
   };
   const rail = (skin, x1, y1, x2, y2, width = 28) => {
     const w = new Wall(x1, y + y1, x2, y + y2, width);
@@ -4834,7 +4869,7 @@ function sketchSection(y) {
     rail(skin, L, top, 450 - gap / 2, top + drop);
     rail(skin, R, top, 450 + gap / 2, top + drop);
   };
-  return { y, add, rail, row, spin, funnel };
+  return { y, add, rail, row, spin, funnel, trip, word };
 }
 
 const SKETCH_SECTIONS = {
@@ -4956,6 +4991,129 @@ const SKETCH_SECTIONS = {
     row('pearl', 1325, [310, 590], 37);
     funnel('bamboo', 1470, 171, 192);
     return y + 1750;
+  },
+
+  // 괌 1쪽. 비가 내리는 성조기와 ABC 옆으로 폭포가 굽어 내려온다.
+  st_guam1({ y, trip, rail, row, spin, word }) {
+    trip('rainFlag', 207, 216, 112);
+    spin('paddle', 405, 204, 69, 2.24, 2, 19);
+    spin('paddle', 661, 204, 69, -2.24, 2, 19);
+    rail('bamboo', L, 429, 304, 581, 33);
+    trip('falls', 677, 735, 100, { reach: 475 });
+    for (const [x, h] of [[175, 704], [370, 786], [509, 551], [260, 910]]) trip('rain', x, h, 31);
+    word('ABC', 392, 1074, 151, ['#ff5065', '#ff913b', '#ffd546']);
+    row('hibiscus', 1282, [186, 488], 40);
+    rail('wave', R, 1340, 567, 1490, 34);
+    rail('wave', L, 1463, 326, 1610, 34);
+    return y + 1710;
+  },
+  st_guam2({ y, trip, rail, row, funnel }) {
+    row('pearl', 118, [196, 450, 703], 32);
+    funnel('bamboo', 306, 162, 249);
+    trip('rainbow', 450, 936, 280, { left: 3, reach: 415 });
+    trip('lagoon', 450, 1053, 370, { reach: 220 });
+    row('buoy', 1279, [182, 394, 715], 35);
+    rail('wave', R, 1447, 484, 1654, 32);
+    row('hibiscus', 1534, [230], 54);
+    return y + 1790;
+  },
+  // 물안경을 쓰면 별도의 물길을 타고 거북이와 산호초를 지나간다.
+  st_guam3({ y, trip, rail, row, spin }) {
+    trip('snorkel', 284, 170, 106, { reach: 1110 });
+    row('pearl', 162, [513, 707], 34);
+    rail('wave', L, 374, 425, 605, 36);
+    trip('turtle', 629, 526, 99, { amp: 57 });
+    row('pearl', 785, [198, 413], 37);
+    rail('wave', R, 819, 485, 1041, 36);
+    spin('paddle', 260, 1110, 104, 1.77, 2, 24);
+    row('buoy', 1363, [192, 450, 708], 38);
+    trip('reefCurrent', 331, 1572, 88);
+    rail('bamboo', R, 1490, 564, 1664, 32);
+    return y + 1820;
+  },
+  // 괌 2쪽. 섬과 비행기는 좌우로 움직이고, 원작의 빨간 빗금 사이로 갈림길이 열린다.
+  st_guam4({ y, trip, rail, row }) {
+    trip('guamIsland', 397, 259, 145, { amp: 183 });
+    rail('bamboo', R, 505, 496, 683, 33);
+    row('hibiscus', 600, [191, 363], 34);
+    trip('jet', 450, 948, 163, { amp: 217 });
+    row('pearl', 1217, [206, 452, 692], 33);
+    rail('reef', L, 1406, 332, 1598, 29);
+    rail('reef', R, 1412, 591, 1560, 29);
+    return y + 1720;
+  },
+  st_guam5({ y, trip, rail, row, word }) {
+    rail('reef', 415, 44, 234, 203, 30);
+    rail('reef', 585, 109, 716, 324, 30);
+    trip('reefCurrent', 464, 359, 85, { amp: 105 });
+    rail('reef', L, 413, 339, 664, 32);
+    rail('reef', R, 517, 467, 764, 32);
+    row('hibiscus', 910, [201, 673], 44);
+    trip('turtle', 449, 1078, 94, { amp: 213 });
+    word('GUAM', 450, 1427, 189, ['#ff5764', '#00c7bd', '#ffae27', '#9d78f2']);
+    return y + 1630;
+  },
+
+  // 옐로나이프. 용수철 세 개와 양쪽 오로라 사이에 회전축을 놓은 학생 도안.
+  st_aurora1({ y, trip, rail, row, spin }) {
+    trip('yellowknife', 450, 178, 275, { reach: 325 });
+    rail('snow', L, 382, 308, 530, 36);
+    rail('snow', R, 382, 592, 530, 36);
+    for (const x of [194, 450, 706]) trip('polarSpring', x, x === 450 ? 688 : 802,
+      x === 450 ? 107 : 69, { amp: x === 450 ? 0 : 42 });
+    row('snow', 1018, [294, 606], 42);
+    spin('flake', 450, 1388, 115, 1.95, 1, 29);
+    trip('aurora', 190, 1400, 131, { phase: 0 });
+    trip('aurora', 710, 1400, 131, { phase: 1.7 });
+    return y + 1650;
+  },
+  st_aurora2({ y, trip, rail, row, funnel }) {
+    trip('polarBear', 238, 245, 123);
+    trip('frost', 576, 229, 106, { amp: 90 });
+    rail('ice', R, 437, 473, 649, 35);
+    row('flake', 556, [195, 363], 34);
+    trip('village', 454, 974, 256, { reach: 350 });
+    row('snow', 1230, [205, 451, 698], 37);
+    funnel('snow', 1410, 196, 228);
+    return y + 1730;
+  },
+  st_aurora3({ y, add, trip, rail, row }) {
+    // 글자 블록이나 이어달리기로 높이가 달라져도 이 구간의 병으로 돌아온다.
+    const bottle = trip('maple', 384, 202, 105);
+    add('magnet', 155, 313, 64, { duration: 5 });
+    rail('ice', R, 83, 609, 294, 31);
+    trip('iceDash', 594, 431, 91);
+    rail('snow', L, 570, 410, 777, 34);
+    trip('igloo', 648, 779, 112);
+    row('flake', 971, [202, 702], 43);
+    trip('blizzard', 450, 1165, 107, { amp: 167, bottle });
+    rail('ice', R, 1384, 476, 1584, 32);
+    row('snow', 1515, [184, 344], 31);
+    return y + 1730;
+  },
+  st_aurora4({ y, trip, rail, row, spin, word }) {
+    word('CANADA', 450, 142, 126, ['#ff4658']);
+    rail('snow', L, 359, 462, 586, 34);
+    trip('frost', 676, 483, 88);
+    trip('aurora', 450, 858, 304, { phase: 2.1 });
+    spin('flake', 267, 1183, 104, 2.18);
+    spin('flake', 633, 1183, 104, -2.18);
+    row('snow', 1449, [180, 361, 539, 720], 34);
+    return y + 1600;
+  },
+  st_aurora5({ y, trip, row, rail, spin }) {
+    rail('ice', L, 21, 352, 186, 34);
+    trip('iceDash', 463, 221, 87);
+    spin('flake', 653, 199, 82, 2.22);
+    trip('iceBus', 450, 519, 144, { amp: 227 });
+    trip('iceCar', 450, 787, 100, { amp: 259 });
+    row('flake', 1014, [193, 449, 707], 40);
+    // 벽을 따라온 구슬도 다리와 가운데 지름길을 만나도록 양 끝을 비스듬히 모은다.
+    rail('ice', L, 1170, 193, 1372, 29);
+    rail('ice', R, 1170, 707, 1372, 29);
+    trip('aurora', 450, 1247, 227, { phase: .4 });
+    trip('iceBridge', 450, 1614, 321, { reach: 380 });
+    return y + 1800;
   },
 
   // 지팡이 과자 · 세 명씩 나가는 양말 · 산타에게 가는 루돌프
@@ -5163,6 +5321,9 @@ const SKETCH_SECTIONS = {
 
 // 그린 위치와 충돌 판정에 같은 시계를 쓴다. 원작 보기 중엔 멈춘다.
 function sketchX(p, t) {
+  if (p.k === 'iceCar') return p.x - p.amp * Math.sin(1.87 * t + .55);
+  if (p.k === 'iceBus') return p.x + p.amp * Math.sin(1.34 * t);
+  if (p.k === 'jet') return p.x + p.amp * Math.sin(1.86 * t);
   if (p.k === 'ferry') return p.x - p.amp * Math.sin(1.4 * t);
   if (p.k === 'parasail') return p.x + p.amp * Math.sin(t * 1.7) * (p.blue ? 1 : -1);
   if (p.k === 'rewind' || p.k === 'backstep') {
@@ -5351,6 +5512,232 @@ function collideFerry(r, p, x) {
   if ((cabin || bow || hull) && simT - p.flash > .48) sketchFx(p, '', '#f0fdff', [392, 523], 6);
 }
 
+// 여행 코스. 한 구슬이 같은 곳에 되풀이해 걸리지 않게 한다.
+// 물속 저항과 횟수가 정해진 무지개만 구슬별 방문 기록이 필요 없다.
+function touchTravel(p, r, dx, dy, sub) {
+  const part = p.trip;
+  if (!part.hit) return;
+  const contact = part.touches
+    ? part.touches(p, r, dx, dy)
+    : (dx / (p.r + r.r)) ** 2 + (dy / ((part.ry || p.r) + r.r)) ** 2 < 1;
+  if (!contact) return;
+  if (!part.repeat) {
+    if (!p.seen) p.seen = new WeakSet();
+    p.seen.add(r);
+  }
+  part.hit(p, r, dx, dy, sub);
+}
+function travelFlash(p, r, label, color) {
+  const age = simT - p.flash;
+  p.flash = simT;
+  if (age < .13) return;
+  burstParticles(r.x, r.y, color, 10);
+  if (label && age > .52) spawnFloatText(Math.max(146, Math.min(754, r.x)), r.y - 59, label, color);
+}
+function travelBounce(p, r, dx, lift, side, label, color) {
+  r.vx = (dx < 0 ? -side : side) + .16 * r.vx;
+  r.vy = -lift;
+  travelFlash(p, r, label, color);
+}
+function travelBoost(p, r, kind, duration, scale, label) {
+  sketchBuff(r, kind, duration, scale);
+  r.vy = Math.max(415, r.vy);
+  travelFlash(p, r, label, '#a0ffea');
+}
+function fallsX(y) {
+  const u = Math.max(0, Math.min(1, (y - 90) / 144));
+  return 78 * u * u * (3 - 2 * u);
+}
+function swimPath(p) {
+  return [[p.x, p.y], [344, p.y + 119], [516, p.y + 189], [579, p.y + 298],
+          [535, p.y + 427], [375, p.y + 556], [340, p.y + 714], [426, p.y + 872],
+          [609, p.y + 1050]];
+}
+function auroraY(p, u, t) {
+  return 48 * Math.sin(u * 5.3 + .85 * t + p.phase) +
+    19 * Math.sin(11 * u - t * 1.37) - 35 * u * u;
+}
+function auroraLight(p, t) {
+  // 스스로도 서서히 나타났다 사라진다. 구슬이 닿은 커튼만 잠시 걷힌다.
+  const age = t - p.flash;
+  const glow = Math.max(0, Math.min(1, 1.13 + 1.62 * Math.sin(t * 1.31 + p.phase)));
+  if (age < .24) return Math.max(0, 1 - age / .24);
+  return glow * Math.min(1, Math.max(0, (age - 1.22) / .48));
+}
+function springY(p, t) { return p.amp ? 0 : 37 * Math.cos(t * 3.6); }
+function villageLamp(t) { return [1, 0, 1, 2][Math.floor(t / 1.45) % 4]; }
+function bridgeGap(p, t) {
+  // 중앙 경간은 접히는 중에도 보이는 틈 그대로 판정한다.
+  const age = t - p.flash;
+  return 184 * Math.max(0, Math.min(1, age / .24, (2.15 - age) / .44));
+}
+const TRAVEL_PARTS = {
+  rainFlag: {
+    paint: drawRainFlag,
+    touches: (p, r, x, y) => Math.abs(x) <= 112 + r.r && Math.abs(y) <= 76 + r.r,
+    hit(p, r) {
+      sketchBuff(r, 'rain', 2.3, .58);
+      travelFlash(p, r, '잠깐 천천히!', '#b6f6ff');
+    }
+  },
+  falls: {
+    paint: drawFalls, repeat: true,
+    touches: (p, r, x, y) => Math.abs(y) < 362 && Math.abs(x - fallsX(y)) < 63 + r.r * .45,
+    hit(p, r, x, y, dt) {
+      r.vx *= 1 - 2.1 * dt;
+      r.vy = Math.min(r.vy, 256);
+      if (simT - p.flash > .94) travelFlash(p, r, '폭포에 풍덩!', '#c3fbff');
+    }
+  },
+  rain: {
+    paint: drawRainDrop, ry: 41,
+    hit(p, r, dx) { travelBounce(p, r, dx, 321, 331, '', '#b3f7ff'); }
+  },
+  travelLetter: {
+    paint: drawTravelLetter,
+    touches: (p, r, x, y) => r.vy > 0 && Math.abs(x) <= p.r + r.r && Math.abs(y) < p.r * .94 + r.r,
+    hit(p, r, dx) {
+      // 각 글자를 먼저 밟은 구슬이 튕긴 뒤에는 같은 자리가 잠시 뚫린다.
+      if (simT - p.flash < 1.55) {
+        r.vy = Math.max(610, r.vy);
+        burstParticles(r.x, r.y, '#fff9cb', 4);
+      } else travelBounce(p, r, dx, 532, 311, '', '#ffef98');
+    }
+  },
+  rainbow: {
+    paint: drawGuamRainbow, repeat: true,
+    touches(p, r, x, y) {
+      return r.vy > 0 && y < 0 && Math.abs(x) <= p.r + r.r &&
+        Math.abs(Math.hypot(x, y) - (p.r - 35)) < r.r + 38;
+    },
+    hit(p, r, dx) {
+      p.left--;
+      travelBounce(p, r, dx, 713, 425, p.left ? '무지개 ' + p.left + '번 남았어요' : '무지개가 열렸어요!', '#fffab2');
+    }
+  },
+  lagoon: {
+    paint: drawLagoon, repeat: true,
+    touches: (p, r, x, y) => y > -85 && y < 93,
+    hit(p, r, x, y, dt) { r.vx *= 1 - 1.3 * dt; r.vy = Math.min(306, r.vy); }
+  },
+  snorkel: {
+    paint: drawSnorkel, ry: 66,
+    hit(p, r) {
+      sketchHold(r, p, 'dive', 1.08, [[r.x, r.y], ...swimPath(p)], 223, 570);
+      travelFlash(p, r, '스노클링 지름길!', '#cafff9');
+    }
+  },
+  turtle: {
+    paint: drawReefTurtle, ry: 62,
+    hit(p, r, dx) { travelBounce(p, r, dx, 501, 453, '거북이 등에서 폴짝!', '#ddffab'); }
+  },
+  reefCurrent: {
+    paint: drawTravelBoost, ry: 59,
+    hit(p, r) { travelBoost(p, r, 'current', 2.25, 1.54, '물살을 타고 쏙!'); }
+  },
+  guamIsland: {
+    paint: drawGuamIsland, ry: 77,
+    hit(p, r, dx) { travelBounce(p, r, dx, 552, 419, '', '#fbf5ab'); }
+  },
+  jet: {
+    paint: drawGuamJet,
+    touches: (p, r, x, y) => (Math.abs(x) < 151 + r.r && Math.abs(y - .15 * x) < 26 + r.r) ||
+      (Math.abs(x + .23 * y) < 22 + r.r && Math.abs(y) < 102 + r.r),
+    hit(p, r, dx) {
+      travelBounce(p, r, dx, 662, 367, '비행기에 통!', '#ffcde8');
+      r.vx += 296 * Math.cos(1.86 * simT);
+    }
+  },
+
+  yellowknife: { paint: drawYellowknife },
+  polarSpring: {
+    paint: drawPolarSpring,
+    touches: (p, r, x, y) => r.vy > 0 && Math.abs(x) < p.r + r.r && Math.abs(y - springY(p, simT)) < r.r + 15,
+    hit(p, r, dx) { travelBounce(p, r, p.amp ? 450 - p.x : dx, 779, 413, '폴짝!', '#ffe299'); }
+  },
+  aurora: {
+    paint: drawAuroraGate,
+    touches(p, r, x, y) {
+      if (r.vy <= 0 || Math.abs(x) > p.r + r.r || simT - p.flash < 1.22 || auroraLight(p, simT) < .5) return false;
+      return Math.abs(y - auroraY(p, x / p.r, simT)) < r.r + 18;
+    },
+    hit(p, r, dx) { travelBounce(p, r, dx, 629, 328, '오로라가 걷혔어요!', '#abffde'); }
+  },
+  polarBear: {
+    paint: drawPolarBear, ry: 91,
+    hit(p, r, dx) { travelBounce(p, r, dx, 493, 477, '곰 발바닥에 통!', '#e7ffff'); }
+  },
+  frost: {
+    paint: drawFrost, ry: 77,
+    hit(p, r) {
+      sketchBuff(r, 'frost', 5, .5);
+      travelFlash(p, r, '꽁꽁! 5초간 속도 절반', '#c1f1ff');
+    }
+  },
+  village: {
+    paint: drawAuroraVillage,
+    touches(p, r, x, y) {
+      const i = villageLamp(simT) - 1;
+      return Math.abs(x - i * 191) < 82 + r.r && Math.abs(y - Math.abs(i) * 52) < 82 + r.r;
+    },
+    hit(p, r) { travelBoost(p, r, 'warm', 2.6, 1.46, '따뜻한 텐트에서 가속!'); }
+  },
+  maple: {
+    paint: drawMapleBottle, ry: 135,
+    hit(p, r, dx) {
+      sketchBuff(r, 'maple', 1.7, .68);
+      travelBounce(p, r, dx, 481, 452, '시럽에 찰싹!', '#ffd293');
+    }
+  },
+  iceDash: {
+    paint: drawTravelBoost, ry: 57,
+    hit(p, r) { travelBoost(p, r, 'iceDash', 3, 2, '얼음길 3초 두 배속!'); }
+  },
+  igloo: {
+    paint: drawIgloo, ry: 74,
+    hit(p, r, dx) { travelBounce(p, r, dx, 472, 382, '', '#d0f9ff'); }
+  },
+  blizzard: {
+    paint: drawFrost,
+    hit(p, r) {
+      const bottle = p.bottle;
+      sketchHold(r, p, 'rewind', .66, [[r.x, r.y], [737, p.y - 278],
+        [696, bottle.y + 309], [bottle.x, bottle.y - 157]], 157, 245);
+      travelFlash(p, r, '눈보라! 시럽병으로 돌아가요', '#d5f7ff');
+    }
+  },
+  iceBus: {
+    paint: drawIceVehicle, ry: 57,
+    hit(p, r) {
+      const end = r.x < 450 ? 558 : 342;
+      sketchHold(r, p, 'expressBus', .76, [[r.x, r.y], [end, p.y + 240], [end, p.y + 607]], 0, 601);
+      travelFlash(p, r, '급행버스 출발!', '#ffe58c');
+    }
+  },
+  iceCar: {
+    paint: drawIceVehicle, ry: 45,
+    hit(p, r, dx) { travelBounce(p, r, dx, 480, 389, '', '#ff967d'); }
+  },
+  iceBridge: {
+    paint: drawIceBridge,
+    touches(p, r, x, y) {
+      return r.vy > 0 && Math.abs(x) < p.r + r.r &&
+        Math.abs(y - .18 * Math.abs(x)) < r.r + 21;
+    },
+    hit(p, r, dx) {
+      const gap = bridgeGap(p, simT);
+      if (Math.abs(dx) + r.r < gap) {
+        // 틈을 지나간 구슬은 가속하되, 다리가 열린 시간은 처음 닿았을 때부터 센다.
+        r.vy = Math.max(1030, r.vy);
+        burstParticles(r.x, r.y, '#91ffda', 7);
+      } else if (gap > 0 || p.flash === simT) {
+        r.vx = (dx < 0 ? -1 : 1) * 422;
+        r.vy = -459;
+      } else travelBounce(p, r, dx, 763, 302, '다리 가운데가 열려요!', '#ffe88c');
+    }
+  }
+};
+
 // 위에서 내려다본 고래. 그림과 같은 각도로 되돌려 몸통·지느러미·꼬리를 판정한다.
 const WHALE_TILT = -.68;
 function touchesWhale(dx, dy, r) {
@@ -5368,7 +5755,7 @@ function stepSketch(r, sub) {
   if (r.ghostT > 0 || r.stunT > 0 || r.bittenBy || r.ufoBy) return false;
   for (const p of sketchParts) {
     const dy = r.y - p.y;
-    if (Math.abs(dy) > p.r + 185 || p.seen?.has(r) || p.k === 'startDial' || p.k === 'phFlag') continue;
+    if (Math.abs(dy) > (p.reach || p.r + 185) || p.seen?.has(r) || p.k === 'startDial' || p.k === 'phFlag') continue;
     if (p.left === 0) {
       // 고래가 잠수한 자리에는 지름 26인 기둥 세 개가 붙어 남는다.
       if (p.k === 'whale' && collideSegment(r, p.x - 26, p.y, p.x + 26, p.y, 26)) {
@@ -5379,6 +5766,11 @@ function stepSketch(r, sub) {
     const x = sketchX(p, simT), y = p.y;
     const dx = r.x - x, rad = p.r + r.r;
     const dir = dx < 0 ? -1 : 1;
+    if (p.trip) {
+      touchTravel(p, r, dx, dy, sub);
+      if (r.sketchHold) return true;
+      continue;
+    }
     let hit;
     switch (p.k) {
       case 'ferry':
@@ -5486,7 +5878,7 @@ function stepSketch(r, sub) {
         break;
       }
       case 'magnet':
-        r.magT = 2.5;
+        r.magT = p.duration || 2.5;
         sketchFx(p, '찰싹!', '#fbcfe8', [440, 880]);
         break;
       case 'cola':
@@ -5631,6 +6023,726 @@ function sketchBrush(c) {
   return { c, ink, milk, gold, red, mint, path, dot, box, line, star, face };
 }
 
+// 이어달리기의 출발선과 결승선에도 가장 가까운 구간의 배경이 이어진다.
+function sketchAtY(y) {
+  if (!bgZones.length) return currentBg?.sketch;
+  return (bgZones.find(z => y < z.y1) || bgZones[bgZones.length - 1]).bg.sketch;
+}
+
+// 옐로나이프의 하늘. 진한 아래 테두리만 튕김 구간이다. 배경 빛과 손으로 피운 빛에는 판정이 없다.
+let skyTouches = [];
+function lightNorthernSky(screenX, screenY) {
+  if (!raceRunning || resultShown || originalDialog.open) return;
+  const x = (screenX - canvas.width / 2) / camScale + WORLD_W / 2;
+  const y = camY + screenY / camScale;
+  if (x < L || x > R || sketchAtY(y) !== 'aurora') return;
+  skyTouches = skyTouches.filter(s => simT - s.time < 2.25).slice(-3);
+  skyTouches.push({ x, y, time: simT });
+}
+canvas.addEventListener('pointerdown', event => {
+  if (event.button !== 0) return;
+  const rect = canvas.getBoundingClientRect();
+  lightNorthernSky((event.clientX - rect.left) * canvas.width / rect.width,
+    (event.clientY - rect.top) * canvas.height / rect.height);
+});
+canvas.addEventListener('keydown', event => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  lightNorthernSky(canvas.width / 2, canvas.height / 2);
+});
+
+function drawNorthernGlow(b, p, t, light, solid) {
+  if (light < .01) return;
+  const { c, star } = b;
+  const n = Math.max(42, Math.ceil(p.r / 3.2)), height = solid ? 164 : 244;
+  c.save();
+  c.globalAlpha *= light;
+  const hem = new Path2D(), rays = new Path2D(), folds = [];
+  // 주름의 곡률과 높이에 맞춰 얇은 색 띠를 겹친다. 위쪽은 별빛 속으로 부드럽게 사라진다.
+  for (let i = 0; i <= n; i++) {
+    const u = 2 * i / n - 1, x = u * p.r, y = auroraY(p, u, t);
+    const h = height * (.79 + .16 * Math.sin(7 * u + t) + .08 * Math.cos(17 * u - t)) *
+      Math.sqrt(1 - u * u);
+    const drift = .13 + .08 * Math.cos(3 * u + t * .6);
+    folds.push({ x, y, h, drift });
+    hem.lineTo(x, y);
+    const end = h * (.65 + .21 * Math.cos(i * 7.21 + t * 2));
+    rays.moveTo(x, y); rays.lineTo(x + end * drift, y - end);
+  }
+  const alpha = c.globalAlpha;
+  for (let j = 10; j >= 1; j--) {
+    c.beginPath();
+    for (const f of folds) c.lineTo(f.x, f.y);
+    for (let i = n; i >= 0; i--) {
+      const f = folds[i], h = f.h * j / 10;
+      c.lineTo(f.x + h * f.drift, f.y - h);
+    }
+    c.globalAlpha = alpha * (.04 + (10 - j) * .021);
+    c.fillStyle = j > 6 ? '#9b76ff' : j > 3 ? '#00e2e6' : '#77ffac';
+    c.fill();
+  }
+  c.globalAlpha = alpha * .19;
+  c.strokeStyle = '#a3fff0'; c.lineWidth = 1.5; c.stroke(rays);
+  const ribbon = c.createLinearGradient(-p.r, 0, p.r, 0);
+  ribbon.addColorStop(0, '#bfa2ff'); ribbon.addColorStop(.29, '#5cf9ff');
+  ribbon.addColorStop(.62, '#a8ff85'); ribbon.addColorStop(1, '#29f3d0');
+  c.strokeStyle = ribbon;
+  for (const [width, opacity] of [[52, .09], [33, .21], [18, .7], [9, 1]]) {
+    c.lineWidth = width * (solid ? 1 : .79);
+    c.globalAlpha = alpha * opacity * (solid ? 1 : .52); c.stroke(hem);
+  }
+  if (solid) {
+    c.strokeStyle = '#ecffec'; c.lineWidth = 3; c.stroke(hem);
+    for (let i = 0; i <= 6; i++) {
+      const u = i / 3 - 1;
+      star(p.r * u, auroraY(p, u, t), 9 + 5 * Math.sin(t * 4 + i), '#fffeda', null, 0, 4);
+    }
+  }
+  c.restore();
+}
+function drawAuroraGate(b, p, t) {
+  const light = auroraLight(p, t);
+  drawNorthernGlow(b, p, t, light, light >= .5 && t - p.flash >= 1.22);
+  if (light > .64) return;
+  // 양 끝에 남은 별빛으로 다음 오로라의 위치를 알린다.
+  for (const side of [-1, 1]) {
+    b.star(side * p.r, auroraY(p, side, t), 9, '#adfce1b8', null, 0, 4);
+  }
+}
+
+function snowPine(b, x, y, h) {
+  const { c, line, path } = b;
+  c.save(); c.translate(x, y); c.scale(h / 120, h / 120);
+  line(0, -44, 0, 0, '#143553', 9);
+  for (let i = 0; i < 3; i++) {
+    c.save(); c.translate(0, -12 - i * 27); c.scale(1 - .18 * i, 1);
+    path('M-41 0Q-14-27 0-59Q13-28 41 0L14-4L17 2L0-4L-23 2L-18-6Z', '#0e3750');
+    path('M-32-12Q-11-35 0-62L33-11Q20-12 7-22Q8-16 2-13L-9-21Q-19-15-32-12Z', '#add6ee');
+    c.restore();
+  }
+  c.restore();
+}
+function drawYellowknifeNight(b, top, bottom, t, zoneY, mini) {
+  const { c, dot, line, star, path } = b;
+  for (let i = Math.floor((top - 85) / 910); i * 910 < bottom + 270; i++) {
+    c.save(); c.translate(0, i * 910);
+    const glow = c.createRadialGradient(530, 458, 14, 530, 458, 488);
+    glow.addColorStop(0, '#5db5ec45'); glow.addColorStop(1, '#397eeb00');
+    c.fillStyle = glow; c.fillRect(0, -30, WORLD_W, 976);
+    for (let j = 0; j < 49; j++) {
+      const x = 55 + (311 * j + 47 * i + 790) % 790, y = (j * 149 + 62) % 910;
+      if (j % 9) dot(x, y, 1.2 + j % 2, '#bcf0ff93');
+      else star(x, y, 6 + 4 * Math.cos(t * 2 + j + i), '#fefbd4ce', null, 0, 4);
+    }
+    c.save(); c.translate(450, 189 + 71 * Math.sin(i * 7 + t * .65));
+    drawNorthernGlow(b, { r: 518, phase: i * 2.73 }, t * .65, .34 + .37 * Math.cos(i + t), false);
+    c.restore();
+    c.save(); c.globalAlpha = .44;
+    if (i % 2) { c.translate(WORLD_W, 0); c.scale(-1, 1); }
+    path('M0 681L109 566L167 601L229 555L344 657L505 622L674 657L801 521L915 615V806L0 792Z', '#386897');
+    path('M90 587L109 566L167 601L229 555L301 619L240 595L214 616L219 581L166 622L109 587Z M718 610L801 521L893 597L828 574L803 604L785 577Z', '#afceee');
+    path('M0 735Q158 683 305 729T591 745T925 726V799Q732 827 583 793T329 794Q148 828 0 786Z', '#83b8dd');
+    for (let j = 0; j < 17; j++) {
+      const x = (j * 337 + 16) % 936;
+      if (x > 246 && x < 675) continue;
+      snowPine(b, x, 751 + Math.cos(x * .036) * 30, 58 + (j * 31 + i * 7) % 114);
+    }
+    for (let j = 0; j < 11; j++) {
+      const x = 61 + j * 73, y = 736 + 36 * Math.sin(i + j);
+      line(x, y, x + 18 + 22 * (j % 3), y, '#c0fbff6b', 3);
+    }
+    c.restore();
+    for (let j = 0; j < 53; j++) {
+      const x = 45 + (j * 353 + i * 73 + 827) % 827 + 22 * Math.cos(.84 * t + j);
+      const y = (j * 183 + (32 + j % 6 * 12) * t) % 910;
+      dot(x, y, 1.3 + (j % 4) * .97, j % 3 ? '#d4fcff87' : '#fff9');
+    }
+    c.restore();
+  }
+  if (mini) return;
+  for (const spark of skyTouches) {
+    const age = t - spark.time;
+    if (age < 0 || age >= 2.25) continue;
+    const alpha = Math.min(1, .32 + age * 4, (2.25 - age) / 1.2);
+    c.save(); c.translate(spark.x, spark.y - zoneY - 14 * age);
+    drawNorthernGlow(b, { r: 80 + 370 * (1 - Math.exp(-age * 2.5)), phase: spark.x / 100 }, t, alpha, false);
+    c.globalAlpha = alpha;
+    for (let i = 0; i < 15; i++) {
+      const a = i * 2.4, r = (45 + 27 * (i % 4)) * age;
+      star(Math.cos(a) * r, Math.sin(a) * r - age * 41, 5 + i % 7, '#d6ffdf', null, 0, 4);
+    }
+    c.restore();
+  }
+}
+
+function mapleLeaf(b, x, y, size, color) {
+  b.c.save(); b.c.translate(x, y); b.c.scale(size / 50, size / 50);
+  b.path('M0-48L10-31L19-36L14-9L26-20L28-13L43-16L39-3L47 1L23 20L26 28L3 25L4 44H-4L-3 25L-26 28L-23 20L-47 1L-39-3L-43-16L-28-13L-26-20L-14-9L-19-36L-10-31Z', color);
+  b.c.restore();
+}
+function travelSign(b, label, x, y, w) {
+  const { c, box, dot, ink } = b;
+  c.save(); c.translate(x, y);
+  box(-w / 2, -28, w, 61, 14, '#ad693a', ink, 5);
+  box(-w / 2, -33, w, 57, 14, '#ffe3a0', '#744132', 4);
+  for (const side of [-1, 1]) dot(side * (w / 2 - 14), -4, 4, '#a56335');
+  c.textAlign = 'center'; c.textBaseline = 'middle';
+  krText(c, label, 0, -2, 28, '#673934', 900);
+  c.restore();
+}
+
+function drawYellowknife(b, p, t) {
+  const { c, dot, box, line, path, ink, gold, red, milk } = b;
+  // 얼어붙은 호수에 비치는 시가지와 급수탑.
+  dot(0, 76, 383, '#51b1d95e', null, 0, 63);
+  for (let i = 0; i < 38; i++) {
+    const x = -304 + (i * 177) % 586, y = 63 + i * 47 % 69;
+    line(x, y, x + 10 + 9 * Math.cos(t * 2.3 + i), y, i % 5 ? '#abf6ff7d' : '#ffe49d8f', 4);
+  }
+  for (const x of [-339, -278, 181, 282, 337]) snowPine(b, x, 73, 125 + 41 * Math.sin(x));
+  box(221, -114, 19, 171, 5, '#c0dcea', ink, 5);
+  line(230, -118, 230, -205, ink, 7); dot(230, -202, 7, '#fa5666');
+  path('M185-153H275L253-99H205Z', '#6daac6', ink, 6);
+  box(176, -162, 109, 29, 9, gold, ink, 5);
+  for (let x = 189; x < 279; x += 21) line(x, -160, x, -134, ink, 4);
+  path('M174-163L203-183H256L287-163Z', '#f6ffff', ink);
+  for (let j = 0; j < 9; j++) {
+    const x = -233 + 53 * j, h = 53 + j * 73 % 78;
+    box(x, 53 - h, 52, h, 4, ['#425679', '#397da1', '#cd6150'][j % 3], ink, 4);
+    line(x, 53 - h, x + 51, 53 - h, '#ebffff', 9);
+    for (let k = 0; k < 3; k++) for (let u = 0; u < Math.floor((h - 7) / 22); u++) {
+      box(x + 7 + k * 14, 28 - 21 * u, 9, 13, 1, (u + k + 2 * j) % 4 ? '#ffdf79' : '#193854');
+    }
+  }
+  path('M-343 54Q-278 13-191 37Q-80 58 20 38T318 48Q247 79 31 70T-343 54Z', '#e6fbff', '#7cbee6', 4);
+  line(-308, 46, -308, -160, ink, 11); line(-308, 46, -308, -160, '#bde4f0', 5);
+  dot(-308, -159, 10, gold, ink, 4);
+  c.save(); c.translate(-303, -147); c.transform(1, Math.sin(t * 2.8) * .055, 0, 1, 0, 0);
+  box(0, 0, 142, 77, 3, red, ink, 4); box(32, 0, 78, 77, 1, milk);
+  mapleLeaf(b, 71, 39, 32, red); c.restore();
+  travelSign(b, '옐로나이프', 0, -146, 213);
+}
+function drawAuroraVillage(b, p, t) {
+  const { c, dot, line, path, ink, star } = b;
+  const lamp = villageLamp(t);
+  for (const x of [-313, -206, -125, 98, 215, 308]) snowPine(b, x, 76, 161 + 54 * Math.cos(x));
+  dot(0, 115, 361, '#89bfde', null, 0, 55);
+  dot(0, 105, 360, '#e5faff', null, 0, 53);
+  for (const i of [0, 2, 1]) {
+    const lit = i === lamp;
+    c.save(); c.translate((i - 1) * 191, i === 1 ? -10 : 42);
+    if (lit) {
+      const shine = c.createRadialGradient(0, 7, 15, 0, 7, 157);
+      shine.addColorStop(0, '#fff284d9'); shine.addColorStop(1, '#ffbe3100');
+      dot(0, 7, 157, shine);
+    }
+    for (const a of [-1, 1]) line(-22 * a, -133, 14 * a, -58, '#946441', 8);
+    path('M0-95L-98 73Q-8 94 98 73Z', lit ? '#ffbb45' : '#789aba', ink, 6);
+    path('M0-88L-47 77Q6 87 48 77Z', lit ? '#fff28b' : '#aecee4');
+    path('M-71 29L-45 45L-25 25L0 43L25 25L45 45L71 29', null, lit ? '#e96935' : '#6686a6', 7);
+    path('M-28 81L0 9L28 81Z', lit ? '#fffde6' : '#324766', ink, 4);
+    path('M-25-50L0-95L25-50L6-57L-5-49Z', '#f0ffff');
+    if (lit) {
+      star(-47, -64, 15, '#fffdad', null, 0, 4); star(53, -34, 10, '#fffec1', null, 0, 4);
+      path('M-13 38L0 51L13 38M-13 53L0 66L13 53', null, '#e07825', 5);
+    }
+    c.restore();
+  }
+  travelSign(b, '오로라 빌리지', 0, -188, 248);
+}
+function drawPolarSpring(b, p, t, hit) {
+  b.c.translate(0, springY(p, t));
+  drawSketchClock(b, { k: 'spring', r: p.r }, t, hit);
+}
+
+function drawTravelBoost(b, p, t, hit) {
+  const { c, box, path, line, ink, dot } = b;
+  const ice = p.k === 'iceDash';
+  c.scale(1 + hit * .1, 1 - .09 * hit);
+  box(-p.r, -50, p.r * 2, 100, 48, ice ? '#2068bc' : '#008799', ink, 6);
+  box(5 - p.r, -44, p.r * 2 - 10, 84, 41, ice ? '#91dcff' : '#4ef2ce', '#f0ffff', 4);
+  for (const x of [-44, 0, 44]) {
+    c.save(); c.translate(x, -5 + 4 * Math.sin(t * 6));
+    path('M-13-19L0-7L13-19V-1L0 12L-13-1ZM-13 5L0 17L13 5V17L0 30L-13 17Z',
+      ice ? '#2463b8' : '#047e91');
+    c.restore();
+  }
+  for (const a of [-1, 1]) {
+    line(a * 44, -51, a * 15, -51, '#fffff9', 5);
+    dot(a * 72, -35, 7, '#fff');
+  }
+}
+
+function drawPolarBear(b, p, t, hit) {
+  const { c, path, dot, line, ink, red } = b;
+  const fur = '#fffdf1', blue = '#c7e9f2';
+  dot(0, 93, 139, '#04173545', null, 0, 23);
+  c.translate(0, 12 * hit + 3 * Math.sin(2 * t));
+  dot(-111, 6, 19, fur, ink);
+  path('M-116 57Q-126 5-105-32Q-74-71-8-47Q23-41 43-59L90 6L80 79Q54 97 32 82L19 43Q-12 56-42 44L-58 82Q-83 93-113 80Z', fur, ink, 6);
+  path('M-106 11Q-55 45 30 18L59 75L36 79L20 39Q-16 52-48 36L-61 76H-79Q-62 32-106 11Z', blue);
+  path('M6-43Q4 13 61 17L66 38Q13 52-14-24Z', red, ink, 5);
+  path('M4 6Q-41 13-52 49L-83 25Q-51-21-1-15Z', '#ff5b50', ink, 5);
+  line(-59, 33, -48, 18, '#ffe193', 8);
+  c.save(); c.translate(50, -44); c.rotate(.05 * Math.sin(t * 1.8) - .16 * hit);
+  for (const side of [-1, 1]) {
+    dot(side * 43, -44, 20, fur, ink, 5);
+    dot(side * 43, -44, 10, '#ffbfad');
+  }
+  path('M-62 2Q-66-53-4-55Q40-59 57-17Q84-9 79 16Q76 48 15 51Q-57 54-62 2Z', fur, ink, 6);
+  dot(36, 17, 37, '#e6f2ed', null, 0, 24);
+  for (const x of [-16, 36]) dot(x, -9, 5, ink, null, 0, 7);
+  dot(-29, 8, 11, '#ffad9b', null, 0, 6);
+  path('M23 3Q39-2 52 5Q51 20 36 20Q21 17 23 3Z', ink);
+  path('M36 17Q32 34 18 24M36 17Q42 32 51 23', null, ink, 3.5);
+  c.restore();
+  // 앞발이 구슬을 쳐 올린다.
+  c.save(); c.translate(101, 45); c.rotate(.18 * Math.sin(3 * t) + hit * .52);
+  dot(0, -4, 34, fur, ink, 5, 42); dot(0, 3, 17, '#ba8490', null, 0, 13);
+  for (const side of [-1, 0, 1]) dot(side * 15, -18 + 5 * Math.abs(side), 5, '#ba8490', null, 0, 7);
+  c.restore();
+  for (const x of [-100, -88, 44, 57]) line(x, 75, x, 81, ink, 3);
+}
+function drawFrost(b, p, t, hit) {
+  const { c, path, dot, star } = b;
+  const storm = p.k === 'blizzard';
+  c.scale(p.r / 106, p.r / 106);
+  if (!storm) {
+    c.translate(0, hit * 9 + 4 * Math.cos(2 * t));
+    const wind = 'M-99-22H32C83-22 79-88 31-73Q18-69 17-51M-62 1H85M-102 22H37C104 21 86 86 44 68Q34 64 34 51';
+    path(wind, null, '#166493', 22); path(wind, null, '#aaf6ff', 13);
+    path(wind, null, '#efffff', 6);
+    c.save(); c.translate(-45, -1); drawSketchFlake(b, 47, .6 * t); c.restore();
+    for (let i = 0; i < 6; i++) dot((i * 71 + t * 113) % 196 - 98, i % 2 ? -44 : 48, i % 4 + 2, '#d8ffff');
+    return;
+  }
+  // 회전하는 눈보라 한가운데 시럽병과 같은 단풍잎이 보인다.
+  dot(0, 0, 100, '#aebcff58', '#bcf5ffba', 3);
+  c.save(); c.rotate(-2.3 * t - hit);
+  for (let i = 0; i < 5; i++) {
+    c.rotate(Math.PI * .4);
+    path('M-15-33Q43-112 120-28Q59-65 29-22Z', i % 2 ? '#95e7ff' : '#ffffff', '#508fca', 3);
+    star(98, 35, 9, '#dbffff', null, 0, 4);
+    dot(48, -86, 6, '#f3ffff');
+  }
+  c.restore();
+  dot(0, 0, 50, '#284674', '#acf3ff', 5);
+  mapleLeaf(b, 1, 0, 27, '#ff9872');
+  path('M-29-24A38 38 0 1 1-35 11M-29-24L-26-39M-29-24L-15-19', null, '#fff', 5);
+}
+
+function drawMapleBottle(b, p, t, hit) {
+  const { c, box, path, line, dot, ink, gold, milk } = b;
+  dot(1, 133, 86, '#07143565', null, 0, 17);
+  c.rotate(.053 * Math.sin(t * 1.7) + hit * .14);
+  const handle = 'M25-92Q97-112 87-62Q80-24 45-31';
+  path(handle, null, ink, 28); path(handle, null, '#ffca67', 16);
+  path('M-30-104H32V-78C34-52 99-68 99 23Q101 131 77 131H-76Q-102 131-97 25Q-96-49-47-59Q-30-63-30-80Z', '#ffc766', ink, 7);
+  path('M-80-1Q-37-20 1-5T85-4L82 86Q82 115 69 115H-67Q-83 115-83 84Z', '#b74619', '#eb8728', 4);
+  box(-40, -135, 80, 42, 9, '#8a4a37', ink, 6);
+  for (let x = -29; x <= 31; x += 15) line(x, -126, x, -104, '#d18b56', 6);
+  line(-27, -80, 27, -80, '#fffcad', 8);
+  box(-67, 2, 137, 99, 34, milk, gold, 6);
+  mapleLeaf(b, 1, 51, 42, '#e74a2c');
+  path('M-80 23Q-82-25-46-42', null, '#fffbcd', 9);
+  dot(-33, -47, 6, '#fff8d2');
+}
+
+function drawIgloo(b, p, t, hit) {
+  const { c, path, line, dot, ink } = b;
+  dot(0, 69, 135, '#d9fcff', null, 0, 21);
+  c.scale(1 + .04 * hit, 1 - .09 * hit);
+  const dome = 'M-113 55C-113-115 95-119 97 55Q-3 85-113 55Z';
+  path(dome, '#cbf5ff', ink, 6);
+  c.save(); c.clip(new Path2D(dome));
+  path('M-116 16Q6 64 57-55L121-45V71H-120Z', '#80c7ec');
+  for (let i = 0; i < 4; i++) {
+    const y = -68 + i * 32;
+    for (let j = 0; j < 6; j++) {
+      const x = -115 + j * 46 - 24 * (i % 2);
+      line(x, y, x + x * .09, y + 32, '#5192be', 3);
+    }
+    line(-119, y + 32, 116, y + 32, '#5192be', 4);
+  }
+  c.restore();
+  path('M-28 60Q-24-22 43-16H69L114 67Z', '#94d8fa', ink, 5);
+  path('M6 70C10-44 126-43 121 69Z', '#dbfcff', ink, 5);
+  path('M27 68C30-12 101-12 101 68Z', '#24537b', ink, 4);
+  path('M42 65Q53 33 87 33V65Z', '#ffc764');
+  line(65, -14, 65, 9, '#5292be', 4);
+  line(16, 25, 34, 34, '#5292be', 4); line(110, 25, 95, 34, '#5292be', 4);
+}
+function drawIceVehicle(b, p, t, hit) {
+  const { c, dot, line, box, path, ink, gold, milk } = b;
+  const bus = p.k === 'iceBus', offset = p.x - sketchX(p, t);
+  // 얼음길은 장식이고 차에 닿을 때만 탑승·반동이 생긴다.
+  c.save(); c.translate(offset, 21);
+  box(-389, -43, 778, 98, 46, '#7ccde036', '#9ce8ff6b', 4);
+  c.setLineDash([30, 29]); line(-364, 5, 364, 5, '#ceffff73', 6); c.restore();
+  const direction = bus ? Math.cos(1.34 * t) : -Math.cos(1.87 * t + .55);
+  c.scale(direction < 0 ? -1 : 1, 1); c.translate(0, 9 * hit);
+  if (bus) {
+    box(-140, -66, 280, 112, 23, gold, ink, 6);
+    box(-139, 16, 278, 22, 9, '#e28a31', ink, 5);
+    box(-135, -76, 248, 21, 12, '#e1fbff', ink, 5);
+    for (const x of [-124, -69, -14, 41, 96]) {
+      box(x, -46, x === 96 ? 32 : 46, 43, 8, '#285584', ink, 4);
+      line(x + 8, -16, x + 20, -38, '#91e3fe', 5);
+    }
+    for (const x of [-18, 9, 36]) {
+      c.save(); c.translate(x, 19);
+      path('M-10-12L6 0L-10 12', null, '#fff9e2', 8);
+      c.restore();
+    }
+  } else {
+    path('M-95 8L-85-15L-60-18Q-35-57-14-57H21Q35-57 60-16L92-7L102 26Q109 42 85 42H-83Q-109 40-95 8Z', '#ff655c', ink, 6);
+    path('M-43-18L-20-46H18L45-18Z', '#315884', ink, 4);
+    line(-1, -44, -1, -18, ink, 5);
+    line(-27, -56, 27, -56, '#e8ffff', 11);
+    line(-87, 27, 84, 27, '#a5334c', 7);
+  }
+  for (const sign of [-1, 1]) {
+    const x = sign * (bus ? 89 : 59);
+    dot(x, 40, 24, '#1a2c48', ink, 4);
+    dot(x, 40, 14, '#9fbed8', '#4c5e7d', 3);
+    c.save(); c.translate(x, 40); c.rotate(t * 8); line(-7, 0, 7, 0, milk, 4); c.restore();
+  }
+  dot(bus ? 131 : 89, 9, 9, '#fffb9c', ink, 3);
+}
+function drawIceBridge(b, p, t) {
+  const { c, line, path, dot, ink, gold, star } = b;
+  const gap = bridgeGap(p, t);
+  for (const side of [-1, 1]) {
+    c.save(); c.scale(side, 1);
+    c.beginPath(); c.rect(gap, -154, p.r + 22 - gap, 328); c.clip();
+    path('M0-97Q188-132 314 59M0-96L0 0', null, '#294462', 22);
+    path('M0-97Q188-132 314 59', null, '#a4d3ef', 12);
+    for (let x = 33; x < 295; x += 54) {
+      const f = x / 314, y = -97 - 70 * f + 226 * f * f;
+      line(x, y, x, x * .18, '#4b88ab', 7);
+      line(x, y + 4, x, y + 21, '#fff484', 5);
+      dot(x, y + 22, 6, '#ffec98');
+      line(x, .18 * x + 8, x + 31, .18 * x + 52, '#6ea1c3', 7);
+      line(x + 31, .18 * x + 52, x + 59, .18 * x + 16, '#88c7df', 7);
+    }
+    for (const [dy, color, w] of [[0, ink, 43], [0, '#538ab6', 33], [-10, '#dbfdff', 13], [9, '#254b74', 5]]) {
+      line(0, dy, p.r, p.r * .18 + dy, color, w);
+    }
+    dot(gap + 13, .18 * gap, 15, gold, ink, 4);
+    star(gap + 13, .18 * gap, 10, '#fffde1', null, 0, 4);
+    c.restore();
+  }
+  if (gap > 45) {
+    c.save(); c.translate(0, (t * 69 % 27) - 12);
+    path('M-26-24L0-3L26-24M-26 6L0 27L26 6', null, '#b1ffd6', 10); c.restore();
+  }
+}
+
+// 결승선 앞 GUAM과 원작의 ABC, CANADA. 글자가 열려도 철자를 읽을 수 있게 윤곽을 남긴다.
+const TRAVEL_GLYPHS = {
+  G: 'M29-28C-52-86-69 59 7 41Q46 39 35-1H8',
+  U: 'M-33-41V11C-33 55 33 55 33 11V-41',
+  A: 'M-37 40L-4-40H6L38 40M-23 13H24',
+  M: 'M-38 40L-34-40L0 8L34-40L38 40',
+  B: 'M-28 40V-40H4C43-40 39-1 6-1H-22H8C48-1 41 40 6 40Z',
+  C: 'M29-29C-55-85-55 85 30 28',
+  N: 'M-32 40V-40L32 40V-40',
+  D: 'M-30-40H-11C49-40 49 40-11 40H-30Z'
+};
+function drawTravelLetter(b, p, t, hit) {
+  const { c, path, star, ink } = b;
+  const glyph = TRAVEL_GLYPHS[p.ch], s = p.r / 54;
+  c.scale(s * (1 + .08 * hit), s * (1 - .21 * hit));
+  c.rotate(.055 * Math.sin(p.x + t * 1.6));
+  if (t - p.flash < 1.55) {
+    path(glyph, null, '#15385f9e', 26);
+    c.setLineDash([6, 8]); path(glyph, null, '#fffee5ec', 4); c.setLineDash([]);
+    c.translate(0, t * 37 % 19 - 6);
+    path('M-16-14L0 1L16-14M-16 4L0 19L16 4', null, '#dbffea', 6);
+    return;
+  }
+  c.save(); c.translate(0, 5); path(glyph, null, '#20244275', 32); c.restore();
+  path(glyph, null, ink, 31);
+  path(glyph, null, '#fff9de', 27);
+  path(glyph, null, p.color, 21);
+  c.save(); c.translate(-2, -3); path(glyph, null, '#ffffff5c', 5); c.restore();
+  if (p.word === 'GUAM') star(36, -37, 11, '#fff8ae', ink, 1.7, 4);
+}
+function drawRainFlag(b, p, t, hit) {
+  drawSketchUSA(b, { k: 'flag', x: p.x }, t, hit);
+}
+function drawRainDrop(b, p, t, hit) {
+  const { c, path, dot } = b;
+  c.translate(0, Math.sin(t * 3 + p.x) * 5);
+  c.scale(1 + hit * .22, 1 - hit * .2);
+  path('M0-44C-7-17-32-14-30 11C-25 55 31 49 31 10C30-14 9-20 0-44Z', '#338de0', '#114b78', 4);
+  path('M-20 17Q-2 32 25 6Q24 30 3 33Q-13 32-20 17Z', '#58d9f2');
+  dot(-10, 3, 7, '#fcffff', null, 0, 11);
+}
+function drawFalls(b, p, t) {
+  const { c, path, line, dot } = b;
+  c.save(); c.translate(0, -355);
+  path('M-108 48L-100-33L-43-64L-7-108L65-69L122-70L170 159L42 103Z', '#ab7752', '#6f5241', 5);
+  path('M-102 7L-131-20L-76-42Q-82-85-33-79Q3-148 37-93Q88-112 136-70L174 46L127 17L106 46L71-3Z', '#39aa76', '#146e63', 5);
+  for (let i = 0; i < 4; i++) dot(-49 + 35 * i, -6 - 7 * Math.sin(i), 28, '#dffaff');
+  c.restore();
+  for (const [x, width, tone] of [[0, 140, '#2173aa'], [0, 130, '#4ed9f5'], [-9, 91, '#209ad9'], [20, 34, '#6ce7fa']]) {
+    c.beginPath();
+    for (let y = -362; y <= 362; y += 4) c.lineTo(x + fallsX(y), y);
+    c.lineWidth = width; c.strokeStyle = tone; c.stroke();
+  }
+  for (let j = 0; j < 38; j++) {
+    const y = ((j * 151 + t * (224 + j % 5 * 34)) % 735) - 382, x = j * 43 % 113 - 56;
+    line(x + fallsX(y), y, x + fallsX(y + 38), y + 38, j % 3 ? '#e3ffffb9' : '#97edf0', j % 4 + 2);
+  }
+  for (let i = 0; i < 11; i++) dot(7 + i * 14, 366 + 10 * Math.sin(i * 9 + t * 4), 18 + i % 3 * 4, '#e1fffd');
+}
+
+function drawGuamRainbow(b, p, t, hit) {
+  const { c, box, star, ink, milk, gold } = b;
+  const colors = ['#ff5366', '#ff9e3c', '#ffdf4e', '#78d361', '#25cacf', '#488ef7', '#9960de'];
+  if (p.left === 0) c.globalAlpha = Math.max(0, 1 - (t - p.flash) / .6);
+  c.scale(1, 1 - hit * .06);
+  c.lineCap = 'butt';
+  function band(r, width, color) {
+    c.beginPath(); c.arc(0, 0, r, Math.PI, 2 * Math.PI);
+    c.strokeStyle = color; c.lineWidth = width; c.stroke();
+  }
+  band(p.r - 35, 84, '#27416d'); band(p.r - 35, 76, milk);
+  colors.forEach((col, i) => band(p.r - 5 - 10 * i, 10.8, col));
+  c.lineCap = 'round';
+  box(-92, -153, 184, 64, 32, '#1a3963', milk, 6);
+  for (let j = 0; j < 3; j++) star(-52 + j * 52, -122, 20, j < p.left ? gold : '#41628b', j < p.left ? '#ffefa4' : ink, 3);
+  for (let i = 0; i < 9; i++) {
+    const a = -Math.PI * (i + .75) / 9.5;
+    star(246 * Math.cos(a), 246 * Math.sin(a), 9 + 6 * Math.sin(t * 4 + i), '#fff', null, 0, 4);
+  }
+}
+
+function drawLagoon(b, p, t) {
+  const { c, dot, line, star } = b;
+  const water = c.createLinearGradient(0, -85, 0, 103);
+  water.addColorStop(0, '#5af7ed'); water.addColorStop(.31, '#0099ccce'); water.addColorStop(1, '#368ee400');
+  c.fillStyle = water; c.fillRect(-398, -85, 796, 188);
+  for (let i = 0; i < 33; i++) {
+    const x = -386 + i * 24, y = -84 + 5 * Math.sin(i + t * 3.7);
+    dot(x, y, 13, '#fffdf6', null, 0, 9);
+    const y2 = -57 + (i * 43) % 127;
+    line(x, y2, x + 12 + 10 * Math.cos(i + t), y2, '#e2fdff7d', 3);
+    if (i % 6 === 1) star(x, y2, 8, '#dbffff', null, 0, 4);
+  }
+}
+function drawDiveMask(b, scale) {
+  const { c, path, box, line, ink, gold } = b;
+  c.save(); c.scale(scale, scale);
+  const tube = 'M24 64H59Q103 64 103 24V-92';
+  path(tube, null, ink, 26); path(tube, null, gold, 15);
+  box(88, -99, 30, 28, 5, '#ff6b3e', ink, 5);
+  box(0, 52, 44, 23, 10, '#2474b2', ink, 5);
+  const lens = 'M-73-50Q0-65 73-50Q97-46 91 4C88 63 37 57 16 29Q0 8-16 29C-37 57-88 63-91 4Q-97-46-73-50Z';
+  path(lens, '#39cce4', ink, 28);
+  path(lens, '#40cde9', '#ff7844', 17);
+  path(lens, null, '#fff4cc', 4);
+  path('M-75 10Q-36-21 0-8Q45 8 76-22L73-36Q2-52-76-35Z', '#a0f5fb');
+  for (const x of [-48, 33]) {
+    line(x - 14, 12, x + 11, -23, '#f6ffff', 10);
+    line(x + 6, 9, x + 18, -9, '#fff', 5);
+  }
+  c.restore();
+}
+function drawSnorkel(b, p, t, hit) {
+  const { c, dot, star } = b;
+  const points = swimPath(p);
+  c.save(); c.translate(-p.x, -p.y);
+  c.beginPath();
+  for (const [x, y] of points) c.lineTo(x, y);
+  c.strokeStyle = '#0e849659'; c.lineWidth = 56; c.stroke();
+  c.setLineDash([9, 23]); c.lineDashOffset = -t * 88;
+  c.strokeStyle = '#e4ffffe6'; c.lineWidth = 6; c.stroke();
+  c.setLineDash([]);
+  for (let j = 0; j < 15; j++) {
+    const [x, y] = krAlong(points, (j / 15 + t * .32) % 1);
+    dot(x + Math.sin(j * 4 + t) * 25, y, 5 + j % 5, '#a0fffb7a', '#edffffcf', 2);
+  }
+  c.restore();
+  c.rotate(Math.sin(t * 2.2) * .09 - .1);
+  drawDiveMask(b, 1 + .12 * hit);
+  star(-67, -54, 14, '#fffeb9', null, 0, 4);
+}
+function drawReefTurtle(b, p, t, hit) {
+  const { c, path, line, dot, ink } = b;
+  const s = p.r / 100;
+  c.scale(s, s);
+  if (Math.cos(t * 1.65 + p.y * .01) < 0) c.scale(-1, 1);
+  c.rotate(.11 * Math.sin(2.7 * t));
+  path('M-55-2L-100-10Q-96 10-64 18Z', '#8bcc73', ink, 5);
+  for (const side of [-1, 1]) {
+    c.save(); c.scale(1, side); c.rotate(.12 * Math.sin(t * 5));
+    path('M-20 26Q-70 89-92 57Q-92 35-61 19Z', '#71d77e', ink);
+    path('M18 20Q59 20 76 78Q61 96 7 47Z', '#78e491', ink);
+    line(50, 51, 59, 62, '#30ab77', 9); c.restore();
+  }
+  c.save(); c.translate(77, -4 + hit * 12);
+  dot(0, 0, 36, '#acdf6f', ink, 5, 31);
+  dot(8, -7, 6, ink); dot(10, -9, 2, '#fff');
+  dot(-8, 3, 7, '#ffa57d', null, 0, 4);
+  path('M13 9Q20 16 30 7', null, ink, 3); c.restore();
+  c.scale(1 + .08 * hit, 1 - .13 * hit);
+  dot(-14, 0, 70, '#e7f389', ink, 6, 55);
+  dot(-14, 0, 60, '#20ac82', '#297459', 4, 46);
+  path('M-41-2L-30-23H-1L14 1L-1 23H-30Z', '#60d16d', '#1b725c', 4);
+  path('M-30-23L-42-40M-1-23L11-41M14 1H45M-1 23L12 41M-30 23L-42 40M-41-2H-73', null, '#1b725c', 4);
+  line(-57, -20, -46, -29, '#c5f88a', 6);
+}
+
+function drawGuamPalm(b, x, y, scale, t) {
+  const { c, path, line, dot } = b;
+  c.save(); c.translate(x, y); c.scale(scale, scale);
+  path('M-13 2Q28-63 12-136H25Q47-72 11 6Z', '#b97444', '#693f30', 5);
+  for (let i = 0; i < 5; i++) {
+    const x = 22 - (i - 3) ** 2 * 1.9;
+    line(x - 5, -17 - i * 22, x + 7, -14 - i * 22, '#f4bf70', 4);
+  }
+  c.translate(19, -131); c.rotate(.055 * Math.sin(t * 2.4 + x));
+  for (const side of [-1, 1]) {
+    c.save(); c.scale(side, 1);
+    for (let j = 0; j < 3; j++) {
+      c.save(); c.rotate(j * .5 - .57);
+      path('M0 0Q31-61 97 6L63-1L64 8L46 2L44 12L25 6L22 12Z',
+        ['#99d659', '#39ba72', '#17a574'][j], '#126756', 4); c.restore();
+    }
+    c.restore();
+  }
+  dot(12, 8, 12, '#a55b36', '#5e483b', 4);
+  dot(-7, 13, 13, '#ce8545', '#5e483b', 4); c.restore();
+}
+function drawGuamIsland(b, p, t, hit) {
+  const { c, path, line, dot, box, ink, red, milk, gold } = b;
+  c.save(); c.translate(p.x - sketchX(p, t), 46);
+  c.setLineDash([28, 22]); line(-327, 0, 327, 0, '#fffbd8ab', 5); c.restore();
+  c.translate(0, 7 * hit);
+  dot(0, 61, 171, '#ddfffaad', null, 0, 32);
+  dot(0, 51, 154, '#ffda79', '#10566b', 6, 30);
+  path('M-150 40C-128-23-103 4-83-50Q-56-114-6-77Q21-60 39-22Q107-46 145 37Q29 84-150 40Z', '#57bd6f', ink, 6);
+  path('M-147 39Q-91 3-56 14Q-13 23 24-16Q76-24 139 37Q32 75-147 39Z', '#209879');
+  path('M-105 5Q-80-17-71-47Q-53-101-12-70Q-46-47-42-14Z', '#aae866');
+  drawGuamPalm(b, 72, 25, .65, t);
+  line(-48, -59, -48, -198, ink, 9); line(-48, -59, -48, -198, '#ffe7bb', 4);
+  dot(-48, -197, 8, gold, ink, 3);
+  c.save(); c.translate(-44, -185); c.transform(1, .072 * Math.sin(t * 3), 0, 1, 0, 0);
+  box(0, 0, 127, 71, 3, '#173988', red, 5);
+  path('M63 5Q27 34 63 65Q99 34 63 5Z', '#81dcff', red, 3);
+  path('M49 43Q63 40 78 45L63 62Z', '#ffd576');
+  line(62, 53, 66, 29, '#894e2d', 3);
+  path('M53 32Q58 23 66 27Q76 20 77 33L66 30L57 39L59 31Z', '#138558');
+  path('M51 41L55 37L59 41Z', milk);
+  c.restore();
+}
+function drawGuamJet(b, p, t, hit) {
+  const { c, path, box, line, dot, ink, milk } = b;
+  c.save(); c.translate(p.x - sketchX(p, t), 0); c.setLineDash([28, 22]);
+  line(-388, 0, 388, 0, '#23617c9c', 5); c.restore();
+  c.rotate(.15);
+  if (Math.cos(1.86 * t) < 0) c.scale(-1, 1);
+  c.scale(1, 1 + hit * .1);
+  const wing = 'M-33-8L-76-107L-48-107Q-37-106-28-95L46-16Z';
+  path(wing, '#a779db', ink, 6);
+  path('M-139 8L-179-63H-146L-92-8Z', '#d590dc', ink, 6);
+  path('M-164-9Q-161-25-122-26H81Q132-26 160 6Q153 29 99 29H-94Q-154 25-164-9Z', milk, ink, 6);
+  path('M-134 9H149Q124 25 90 24H-92Z', '#ef97ce');
+  path('M101-18Q126-16 143-2H109Z', '#31597c');
+  for (let i = 0; i < 9; i++) box(-107 + i * 22, -14, 12, 15, 5, '#375781');
+  path('M-31 10L-83 107L-51 109Q-39 109-22 89L46 9Z', '#cb9fed', ink, 6);
+  line(-60, 83, -39, 83, '#fff1fb', 7); dot(147, 9, 4, '#ffd947');
+}
+
+function drawGuamSea(b, top, bottom, t, span) {
+  const { c, path, line, dot, star } = b;
+  // 폭포 → 산호초 → 섬과 해안. 이어달리기에서는 괌 구간 안에서만 바탕색이 바뀐다.
+  const water = c.createLinearGradient(0, 0, 0, span);
+  for (const [f, col] of [[0, '#93e0ff'], [.23, '#fcf6c6'], [.35, '#56e1e1'], [.46, '#229cc2'],
+    [.56, '#098db2'], [.65, '#79e6e0'], [.84, '#9af0e1'], [.94, '#fff0bb'], [1, '#ffd696']]) {
+    water.addColorStop(f, col);
+  }
+  c.fillStyle = water; c.fillRect(0, top, WORLD_W, bottom - top);
+  for (let i = Math.floor((top - 128) / 765); i * 765 < bottom + 85; i++) {
+    const depth = i * 765 / span;
+    c.save(); c.translate(0, i * 765);
+    if (i % 2) { c.translate(900, 0); c.scale(-1, 1); }
+    if (depth < .28) {
+      if (i === 0) {
+        for (let j = 0; j < 12; j++) {
+          const a = j * Math.PI / 6;
+          line(690 + Math.cos(a) * 76, 76 + Math.sin(a) * 76, 690 + Math.cos(a) * 97, 76 + Math.sin(a) * 97, '#fff8aa', 8);
+        }
+        dot(690, 76, 58, '#ffdc77', '#fff8ad', 9);
+      }
+      for (let j = 0; j < 3; j++) {
+        const x = 112 + j * 344 + 31 * Math.sin(t * .37 + i + j), y = 64 + (263 * j + i * 171) % 631;
+        dot(x, y, 122, '#ffffff80', null, 0, 25);
+        dot(x + 24, y - 20, 57, '#ffffff80', null, 0, 35);
+      }
+      c.save(); c.globalAlpha = .64;
+      path('M0 397Q91 353 144 463Q162 508 233 560Q198 651 0 616Z', '#65bf84');
+      path('M0 429Q69 387 137 527T284 601Q133 710 0 657Z', '#2e9182');
+      drawGuamPalm(b, 88, 602, .82, t); c.restore();
+    } else if (depth < .58) {
+      for (let j = 0; j < 25; j++) {
+        const x = 46 + (j * 297 + 80 * i) % 803;
+        const y = 765 - (j * 181 + t * (30 + j % 4 * 19)) % 765;
+        dot(x + 12 * Math.sin(t + j), y, 4 + j % 10, '#9ff0f320', '#e2ffff63', 2);
+      }
+      c.save(); c.translate(69, 528);
+      path('M-63 48Q47-28 166 44L208 115H-70Z', '#127c94');
+      for (let j = 0; j < 3; j++) {
+        c.save(); c.translate(12 + 55 * j, 59); c.rotate(-.18 + j * .21 + Math.sin(t) * .035);
+        c.scale(1 - j * .15, 1 - j * .19);
+        const coral = 'M0 0Q23-89 0-173M11-87Q61-108 45-161M6-61Q-35-66-36-121M3-151L-20-173M39-123L67-142';
+        path(coral, null, '#0f7685', 23);
+        path(coral, null, ['#ff9b90', '#ffc56c', '#e5a2db'][j], 16); c.restore();
+      }
+      c.restore();
+      for (let j = 0; j < 4; j++) {
+        c.save(); c.translate(653 + j * 47 + Math.sin(.88 * t + i) * 45, 143 + j * 56 + 16 * Math.sin(2 * t + j));
+        c.rotate(.17 * Math.sin(2.5 * t + j));
+        const color = j % 2 ? '#ff9050' : '#ffdb72';
+        path('M18 0L41-18Q35 0 41 18Z', color, '#256486', 3);
+        dot(0, 0, 31, color, '#256486', 3, 18);
+        path('M-6-13Q0 0-6 13M10-12Q16 0 9 12', null, '#ffface', 7);
+        dot(-18, -3, 3.5, '#234a5e'); c.restore();
+      }
+    } else {
+      c.save(); c.globalAlpha = .79;
+      if (depth < .9) {
+        path('M0 275Q170 293 173 373Q183 453 114 490T0 564Z', '#ffecb5', '#fffdec', 15);
+        drawGuamPalm(b, 101, 419, .88, t);
+        star(143, 417, 19, '#ff8b59');
+      } else {
+        // 해안의 라테 스톤과 불가사리.
+        for (const x of [104, 177]) {
+          c.save(); c.translate(x, x + 137);
+          path('M-26 0L-12-88H14L27 0Z', '#b58450', '#94633c', 4);
+          path('M-42-103H42Q34-70 0-70Q-37-71-42-103Z', '#d2a36e', '#94633c', 4);
+          line(-8, -65, -15, -12, '#e9bb8a', 6); c.restore();
+        }
+        drawGuamPalm(b, 776, 265, .93, t);
+        for (let j = 0; j < 13; j++) {
+          const x = 67 + j * 61, y = 479 + 92 * Math.sin(j + 4);
+          if (j % 3) dot(x, y, 5, '#e3ac6d', null, 0, 3);
+          else star(x, y, 18, '#f18558');
+        }
+      }
+      c.restore();
+    }
+    for (let j = 0; j < 24; j++) {
+      const x = 62 + j * 187 % 754, y = 23 + j * 147 % 731;
+      if (j % 5 === 0) star(x, y, 8 + 4 * Math.cos(t * 2 + j), '#fffdeba6', null, 0, 4);
+      else if (depth > .2 && depth < .91) line(x, y, x + 18 + 12 * Math.cos(t * 2 + j), y, '#ddffff61', 3);
+    }
+    c.restore();
+  }
+}
+
 // 보라카이 해변을 지나 바닷속으로 들어간다. 먼 섬과 물고기는 코스 가장자리에서만 보인다.
 function drawPhilippineSea(b, top, bottom, t, span) {
   const { c, dot, line, path, star } = b;
@@ -5695,7 +6807,9 @@ function drawPhilippineSea(b, top, bottom, t, span) {
 }
 
 // 굵은 외곽선은 놀이 장치에만 쓰고 먼 배경은 낮은 대비로 그린다.
-function drawSketchScenery(b, style, top, bottom, t, span) {
+function drawSketchScenery(b, style, top, bottom, t, span, zoneY, mini) {
+  if (style === 'aurora') return drawYellowknifeNight(b, top, bottom, t, zoneY, mini);
+  if (style === 'guam') return drawGuamSea(b, top, bottom, t, span);
   if (style === 'philippines') return drawPhilippineSea(b, top, bottom, t, span);
   const { c, dot, box, line, star, path } = b;
   const night = style === 'stocking', winter = night || style === 'snowride';
@@ -5923,6 +7037,16 @@ function drawSketchPeg(b, p, t) {
   else {
     c.scale(r / 40, r / 40);
     switch (p.sketch) {
+      case 'hibiscus':
+        c.rotate(.2 * Math.sin(a));
+        for (let i = 0; i < 5; i++) {
+          c.rotate(2 * Math.PI / 5);
+          path('M0 6C-40-14-18-51 1-39C26-46 29-11 0 6Z', '#ff5367', '#993352', 3);
+          line(0, -8, 2, -27, '#ff9387', 4);
+        }
+        dot(0, 0, 12, gold); line(1, -2, 20, -20, '#ffe19e', 5);
+        dot(22, -21, 6, gold, '#a34036', 2);
+        break;
       case 'pearl':
         dot(0, 0, 40, '#77bcdc', '#16476b', 5);
         dot(-3, -5, 34, '#dcf8ff');
@@ -6021,6 +7145,10 @@ function drawSketchRail(b, w, t) {
     line(0, -h * .55, d, -h * .55, shine, width * .19);
   };
   switch (w.sketch) {
+    case 'reef':
+      bar('#713349', '#f95660', '#ffac88');
+      for (let x = 12; x < d; x += 53) line(x - 5, 8, x + 5, -8, '#fff6da', 7);
+      break;
     case 'bamboo':
       bar('#593d39', '#edab4a', '#ffe7a1');
       line(0, h * .58, d, h * .58, '#bd672d', 5);
@@ -6723,6 +7851,8 @@ function drawSketchClock(b, p, t, hit) {
 
 // 좌우 테두리는 실제 바깥벽(L, R) 뒤에만 둔다.
 const SKETCH_TRIM = {
+  guam:     ['#103659', '#167a89', '#fff2c8', '#ffc34d'],
+  aurora:   ['#111f42', '#213760', '#c4ffec', '#68dce8'],
   usa:      ['#193563', '#2b5580', '#fffcdf', '#fb5d5f'],
   philippines: ['#103958', '#176386', '#fff9db', '#ffcb55'],
   stocking: ['#0c233f', '#164460', '#ffe58b', '#6cebd2'],
@@ -6782,7 +7912,7 @@ function drawSketchBackdrop(c, mini) {
     g.addColorStop(0, bg.top); g.addColorStop(1, bg.bottom);
     c.fillStyle = g; c.fillRect(-40, from, WORLD_W + 80, to - from);
     c.translate(0, y0);
-    drawSketchScenery(b, bg.sketch, from - y0, to - y0, t, y1 - y0);
+    drawSketchScenery(b, bg.sketch, from - y0, to - y0, t, y1 - y0, y0, mini);
     drawSketchFrame(b, bg.sketch, from - y0, to - y0, t, mini);
     c.restore();
   });
@@ -6805,9 +7935,15 @@ function drawSketchBoard(c, mini) {
     if (s.sketch && s.cy + s.len + 55 > top && s.cy - s.len - 55 < bottom) drawSketchSpinner(b, s, t);
   }
   for (const p of sketchParts) {
-    if ((p.left === 0 && p.k !== 'whale') || p.y + 330 < top || p.y - 195 > bottom) continue;
+    if (p.y + (p.reach || 330) < top || p.y - (p.reach || 195) > bottom) continue;
+    if (p.left === 0 && p.k !== 'whale' && !(p.k === 'rainbow' && t - p.flash < .6)) continue;
     const hit = Math.max(0, 1 - (t - p.flash) * 3.8);
     c.save(); c.translate(sketchX(p, t), p.y);
+    if (p.trip) {
+      p.trip.paint(b, p, t, hit);
+      c.restore();
+      continue;
+    }
     if (hit) b.dot(0, 0, p.r + (1 - hit) * 39, null, '#fffbba9c', 5 * hit);
     switch (p.k) {
       case 'ferry': drawFerry(b, t, hit); break;
@@ -6837,8 +7973,9 @@ function drawSketchEffect(c, r, radius) {
     b.path('M-11-6L-36-18L-32-1L-39 12L-11 7Z M11-6L36-18L32-1L39 12L11 7Z', '#ff91d0', '#6c2457', 3);
     c.restore();
   }
-  if (h?.kind === 'warp' || h?.kind === 'rewind') {
-    const color = h.kind === 'warp' || h.p.k === 'whale' ? '#7dfefb' : h.p.k === 'backstep' ? '#d5a5ff' : '#ffe87c';
+  if (h?.kind === 'warp' || h?.kind === 'rewind' || h?.kind === 'dive' || h?.kind === 'expressBus') {
+    const color = h.kind === 'warp' || h.kind === 'dive' || h.p.k === 'whale' ? '#7dfefb' :
+      h.p.k === 'blizzard' ? '#e0fbff' : h.p.k === 'backstep' ? '#d5a5ff' : '#ffe87c';
     for (let i = 1; i < 6; i++) {
       const [x, y] = krAlong(h.pts, Math.max(0, 1 - h.left / h.time - i * .015));
       b.dot(x - r.x, y - r.y, radius * (1 - .14 * i), color);
@@ -6847,7 +7984,8 @@ function drawSketchEffect(c, r, radius) {
   if (r.mintTicket) b.star(0, -radius - 10, 11, b.gold, '#75372b', 2);
   const timer = h?.kind === 'sweet' ? h : boost;
   if (timer) {
-    const color = timer === h ? '#ffd0f6' : boost.scale > 1 ? '#33f7cc' : '#ffb53b';
+    const color = timer === h ? '#ffd0f6' : boost.scale > 1 ? '#33f7cc' :
+      boost.kind === 'frost' || boost.kind === 'rain' ? '#88e3ff' : '#ffb53b';
     b.dot(0, 0, radius + 5, null, '#1c224993', 6);
     c.beginPath(); c.arc(0, 0, radius + 5, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * timer.left / timer.time);
     c.lineWidth = 4; c.strokeStyle = color; c.stroke();
@@ -7138,6 +8276,16 @@ const MAPS = [
     secs: ['st_philippines1', 'st_philippines2', 'st_philippines3', 'st_philippines4', 'st_philippines5', 'st_philippines6'],
     finish: 'open', noHoles: true, noPads: true, noItems: true,
     bg: { top: '#b5f6ed', bottom: '#409bd4', sketch: 'philippines' } },
+  { id: 'st_guam', name: '(학생) 괌맵', group: 'country',
+    hint: '세 번 튕기면 무지개가 사라져요. 물안경은 지름길! GUAM이 점선일 때 지나면 빨라져요.',
+    secs: ['st_guam1', 'st_guam2', 'st_guam3', 'st_guam4', 'st_guam5'],
+    finish: 'open', noHoles: true, noPads: true, noItems: true,
+    bg: { top: '#9be7ff', bottom: '#33bebb', sketch: 'guam' } },
+  { id: 'st_aurora', name: '(학생) 오로라맵', group: 'country',
+    hint: '오로라가 걷히고 얼음 다리가 열리면 역전 기회! 옐로나이프의 밤하늘을 눌러 빛을 피워 보세요.',
+    secs: ['st_aurora1', 'st_aurora2', 'st_aurora3', 'st_aurora4', 'st_aurora5'],
+    finish: 'open', noHoles: true, noPads: true, noItems: true,
+    bg: { top: '#101b43', bottom: '#17456a', sketch: 'aurora' } },
   { id: 'st_stocking', name: '(학생) 루돌프의 선물 양말', group: 'student',
     hint: '양말에 구슬 세 개가 모이면 발끝으로 쏙 빠져나와요.',
     secs: ['st_stocking1', 'st_stocking2', 'st_stocking3', 'st_stocking4'],
@@ -7237,6 +8385,12 @@ const ICON_COLORS = {
   system: ['#8b93ff', '#c9ccff']   // 아무 맵이나 · 이어달리기
 };
 const MAP_ICONS = {
+  st_guam: [['s', 'u', 'M43 6v22q0 11-10 11h-5M39 6h5'],
+            ['f', 'm', 'M4 19Q4 14 11 14H30Q37 14 37 20V26Q37 34 30 34Q26 34 23 29Q21 26 18 29Q15 34 11 34Q4 34 4 26ZM9 21V26Q9 32 14 27L18 22H23L27 27Q32 32 32 26V19H9Z'],
+            ['f', 'b', icDot(24, 7, 4)]],
+  st_aurora: [['f', 'u', 'M3 16Q12 5 20 13T45 6V16Q32 30 21 21T3 26Z'],
+              ['s', 'm', 'M4 33Q12 21 23 30T44 24'],
+              ['f', 'b', icDot(12, 40, 4.3)]],
   st_philippines: [['f', 'u', 'M9 26L16 14Q17 12 20 12H38L41 26ZM19 16L15 22H25V16ZM29 16V22H36L35 16Z'],
                    ['f', 'm', 'M3 26H45L40 35H15Q7 34 3 26Z'],
                    ['s', 'u', 'M6 40q4 3 9 0t9 0t9 0t9 0'],
@@ -7688,6 +8842,7 @@ function withWord(secs){
 }
 function buildMap(mapDef, previewOnly) {
   sketchParts = [];
+  skyTouches = [];
   orbitCourses = []; krParts = []; jpParts = []; swParts = [];
   walls = []; pegs = []; spinners = []; letters = []; enemies = []; particles = []; items = []; holes = []; pads = []; traps = [];
   fans = []; bananas = []; slimes = [];
@@ -10113,7 +11268,7 @@ let camShake = 0;   // 폭탄 등 큰 충격 때 화면 흔들림
 function render(frameDt = DT) {
   const W = canvas.width, H = canvas.height;
   ctx.clearRect(0, 0, W, H);
-  let offX = 0;
+  let offX = 0, focus = null;
 
   if (viewMode === 'all') {
     // 전체 보기: 코스 전부가 한 화면에
@@ -10121,10 +11276,12 @@ function render(frameDt = DT) {
     camY = -520;
     offX = (W / camScale - WORLD_W) / 2;
   } else {
-    camScale = (W / WORLD_W) * (viewMode === 'wide' ? 0.48 : 1);
+    // 세로로 긴 화면에서도 양옆 빈 여백 대신 장치와 구슬을 알아볼 수 있게 한다.
+    const wideScale = Math.min(.84, Math.max(.48, .68 * H / W));
+    camScale = (W / WORLD_W) * (viewMode === 'wide' ? wideScale : 1);
     offX = (W / camScale - WORLD_W) / 2;
     const vh = H / camScale;
-    const focus = focusRunner();
+    focus = focusRunner();
     let targetY = focus ? focus.y - vh * 0.42 : finishY - vh * 0.7;
     targetY = Math.max(-450, Math.min(targetY, finishY + 200 - vh));
     // 60 Hz에서의 추적 감도를 실제 경과 시간에 맞춘다.
@@ -10144,7 +11301,7 @@ function render(frameDt = DT) {
   drawBackground(viewH);
   drawMap();
   drawParticles();
-  drawRunners();
+  drawRunners(focus);
   drawMapForeground();
 
   ctx.restore();
@@ -12420,12 +13577,44 @@ function drawRunnerIcon(emoji, x, y, size) {
   ctx.drawImage(icon, x - side / 2, y - side / 2, side, side);
 }
 
-function drawRunners() {
+// 선두가 바뀌는 순간을 볼 수 있도록 가장 앞선 구슬의 이름표를 맨 위에 그린다.
+function drawTravelLeader(r, radius) {
+  const small = canvas.width < 600, size = small ? 14 : 17;
+  const ink = '#11243b', yellow = '#ffde67';
+  ctx.save();
+  ctx.translate(r.x, r.y + radius);
+  ctx.scale(1 / camScale, 1 / camScale);
+  ctx.font = '800 ' + size + 'px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+  const w = Math.min(150, ctx.measureText(r.name).width) + 20, h = size + 10;
+  const label = small ? 36 : 42, half = (w + label) / 2;
+  // 가장자리에서는 이름표만 안으로 옮기고 화살표는 구슬 아래에 둔다.
+  const x = Math.max((L - r.x) * camScale + half, Math.min(0, (R - r.x) * camScale - half));
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = yellow;
+  ctx.beginPath(); ctx.roundRect(x - half, 9, half * 2, h, h / 2);
+  ctx.stroke(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-6, 10); ctx.lineTo(0, 3); ctx.lineTo(6, 10);
+  ctx.stroke(); ctx.fill();
+  ctx.fillStyle = ink;
+  ctx.beginPath(); ctx.roundRect(x - half + 3, 12, label, h - 6, h / 2); ctx.fill();
+  ctx.textBaseline = 'middle';
+  ctx.fillText(r.name, x + label / 2 + 1, 10 + h / 2, w - 20);
+  ctx.fillStyle = yellow;
+  ctx.font = '800 ' + (size - 3) + 'px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif';
+  ctx.fillText('선두', x - half + 3 + label / 2, 10 + h / 2);
+  ctx.restore();
+}
+
+function drawRunners(focus) {
   ctx.textAlign = 'center';
   // 전체 보기처럼 축소된 화면에서는 최소 크기 보장 + 이름표 생략
   const showNames = camScale >= 0.5;
   const minR = 8 / camScale;
   const bottom = camY + canvas.height / camScale;
+  const style = gateOpen && !finishedCount && mode === 'first' && focus?.y >= 420 && sketchAtY(focus.y);
+  const leader = style === 'guam' || style === 'aurora' ? focus : null;
   for (const r of runners) {
     if (r.finished) continue;
     const dr = Math.max(r.r, minR);
@@ -12668,6 +13857,13 @@ function drawRunners() {
 
     ctx.restore();
 
+    if (r.sketchHold?.kind === 'dive') {
+      ctx.save(); ctx.translate(r.x, r.y + dr * .1);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      drawDiveMask(sketchBrush(ctx), dr / 112);
+      ctx.restore();
+    }
+
     // 유령 모드 남은 시간 카운트다운 링
     if (isGhost) {
       ctx.beginPath();
@@ -12709,7 +13905,7 @@ function drawRunners() {
     }
 
     // 이름표 (축소 화면에서는 생략) — 화면 배율과 무관하게 항상 크게
-    if (showNames) {
+    if (showNames && r !== leader) {
       const fs = Math.min(30, 17 / camScale);
       ctx.font = `700 ${fs.toFixed(1)}px "Pretendard Variable", Pretendard, "Malgun Gothic", sans-serif`;
       const tw = ctx.measureText(r.name).width;
@@ -12723,6 +13919,7 @@ function drawRunners() {
       ctx.fillText(r.name, r.x, r.y + dr + 4 + fs * 0.26);
     }
   }
+  if (leader) drawTravelLeader(leader, Math.max(leader.r, minR));
 }
 
 function shade(hex, amt) {
@@ -12889,6 +14086,8 @@ const originals = {
   st_swiss: ['originals/swiss.jpg'],
   st_usa: ['originals/usa.jpg'],
   st_philippines: ['originals/philippines.png'],
+  st_guam: ['originals/guam.png', 'originals/guam-2.png', ['1쪽 · 무지개', '2쪽 · 비행기']],
+  st_aurora: ['originals/aurora.png'],
   st_stocking: ['originals/stocking.jpg'],
   st_snowride: ['originals/snowride.jpg'],
   st_candy: ['originals/candy.jpg'],
@@ -12963,6 +14162,13 @@ function startRace(entries, forcedMap) {
 
 function launchRace(entries, map) {
   prepareOriginals($('originalBtn'), map.chain || [map]);
+  if ((map.chain || [map]).some(m => m.id === 'st_aurora')) {
+    canvas.tabIndex = 0;
+    canvas.setAttribute('aria-label', '밤하늘을 누르거나 Enter 키를 눌러 오로라 피우기');
+  } else {
+    canvas.removeAttribute('tabindex');
+    canvas.removeAttribute('aria-label');
+  }
   setupScreen.style.display = 'none';
   gameScreen.style.display = 'block';
   $('winnerOverlay').style.display = 'none';
